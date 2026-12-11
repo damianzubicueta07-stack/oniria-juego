@@ -1,0 +1,3122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ONIRIA: Ladrón de Sueños</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #0f1016;
+      --paper: #f3ede2;
+      --ochre: #e2a04f;
+      --sage: #6fb99f;
+      --terracotta: #d96b52;
+      --mist: #8fa3c4;
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--ink);
+      color: var(--paper);
+      font-family: 'Space Grotesk', sans-serif;
+    }
+    .font-editorial {
+      font-family: 'Cormorant Garamond', serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .parchment-panel {
+      background: rgba(18, 20, 29, 0.92);
+      border: 1px solid rgba(243, 237, 226, 0.16);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+    }
+    .touch-btn {
+      background: rgba(243, 237, 226, 0.12);
+      border: 1.5px solid rgba(243, 237, 226, 0.28);
+      backdrop-filter: blur(6px);
+      transition: transform 0.08s ease, background-color 0.08s ease;
+    }
+    .touch-btn:active, .touch-btn.active {
+      transform: scale(0.92);
+      background: rgba(226, 160, 79, 0.34);
+      border-color: var(--ochre);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="relative">
+
+  <!-- Lienzo principal del juego -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD Superior -->
+  <div id="hudTop" class="hidden fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+    <!-- Bloque izquierdo: Vitalidad, Nivel, Esencia y Elixir -->
+    <div class="parchment-panel rounded-2xl px-3 py-2 flex flex-col gap-1.5 pointer-events-auto min-w-[210px] sm:min-w-[250px]">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="hudLevelBadge" class="px-2 py-0.5 rounded-lg text-xs font-bold bg-[#e2a04f]/20 text-[#e2a04f] border border-[#e2a04f]/40">NV. 1</span>
+          <span id="hudRealmTitle" class="font-editorial text-base sm:text-lg font-bold tracking-wide text-[#f3ede2] truncate max-w-[155px]">El Nexo Onírico</span>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs font-bold text-[#e2a04f]">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 19 12 12 22 5 12 12 2"/></svg>
+          <span id="hudEssence">0</span>
+        </div>
+      </div>
+
+      <!-- Barra de Vida -->
+      <div class="flex items-center gap-2">
+        <div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden border border-white/10">
+          <div id="hudHpBar" class="h-full bg-gradient-to-r from-[#d96b52] to-[#e2a04f] transition-all duration-150" style="width: 100%"></div>
+        </div>
+        <span id="hudHpText" class="text-[11px] font-bold text-[#f3ede2]/80 w-12 text-right">100/100</span>
+      </div>
+
+      <!-- Barra de Experiencia y Elixir -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex-1 h-1.5 bg-black/40 rounded-full overflow-hidden">
+          <div id="hudXpBar" class="h-full bg-[#6fb99f] transition-all duration-200" style="width: 0%"></div>
+        </div>
+        <button id="btnPotion" title="Beber Elixir de Calma [H]" class="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#6fb99f]/20 hover:bg-[#6fb99f]/35 border border-[#6fb99f]/40 text-[11px] font-bold text-[#6fb99f] transition">
+          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v4l-4 7a4 4 0 0 0 3.5 6h5a4 4 0 0 0 3.5-6l-4-7V3"/></svg>
+          <span id="hudPotions">2</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Centro: Almas Robadas (Primaria I y Secundaria II) -->
+    <div class="parchment-panel rounded-2xl px-2.5 py-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <div id="soulSlotsContainer" class="flex items-center gap-1.5"></div>
+      <div class="hidden md:flex flex-col text-[10px] text-[#f3ede2]/60 pl-1.5 border-l border-white/10 leading-tight">
+        <span><strong class="text-[#e2a04f]">I:</strong> Clic / 1-5</span>
+        <span><strong class="text-[#6fb99f]">II:</strong> Clic Der / C</span>
+      </div>
+    </div>
+
+    <!-- Derecha: Accesos rápidos -->
+    <div class="parchment-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+      <button id="btnOpenMap" title="Atlas del Subconsciente [M]" class="p-2 rounded-xl hover:bg-white/10 text-[#f3ede2] transition flex items-center gap-1 text-xs font-medium">
+        <svg class="w-4 h-4 text-[#e2a04f]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18"/></svg>
+        <span class="hidden sm:inline">Atlas</span>
+      </button>
+      <button id="btnOpenShop" title="Sastrería Astral [T]" class="p-2 rounded-xl hover:bg-white/10 text-[#f3ede2] transition flex items-center gap-1 text-xs font-medium">
+        <svg class="w-4 h-4 text-[#6fb99f]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span class="hidden sm:inline">Sastrería</span>
+      </button>
+      <button id="btnOpenBestiary" title="Cuaderno de Criaturas [B]" class="p-2 rounded-xl hover:bg-white/10 text-[#f3ede2] transition flex items-center gap-1 text-xs font-medium">
+        <svg class="w-4 h-4 text-[#8fa3c4]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span class="hidden sm:inline">Cuaderno</span>
+      </button>
+      <button id="btnOpenAchievements" title="Crónica de Hazañas [L]" class="p-2 rounded-xl hover:bg-white/10 text-[#f3ede2] transition flex items-center gap-1 text-xs font-medium">
+        <svg class="w-4 h-4 text-[#e2a04f]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      </button>
+      <button id="btnFullscreen" title="Pantalla Completa" class="p-2 rounded-xl hover:bg-white/10 text-[#f3ede2] transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
+      <button id="btnPause" title="Pausa y Ajustes [P]" class="p-2 rounded-xl hover:bg-white/10 text-[#f3ede2] transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Aviso de Rotación Horizontal para Celulares Verticales -->
+  <div id="rotateNotice" class="hidden fixed inset-0 z-50 bg-[#0f1016]/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+    <svg class="w-12 h-12 text-[#e2a04f] mb-3 animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+    <h3 class="font-editorial text-2xl font-bold text-[#f3ede2] mb-1">Gira tu Dispositivo</h3>
+    <p class="text-xs text-[#f3ede2]/75 max-w-xs">Para disfrutar de la visión panorámica de los sueños y usar los controles táctiles cómodamente, coloca tu teléfono en horizontal.</p>
+  </div>
+
+  <!-- Barra de Jefe Final -->
+  <div id="bossHud" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-20 w-[90%] max-w-md parchment-panel rounded-2xl px-4 py-2.5 pointer-events-none">
+    <div class="flex items-center justify-between mb-1">
+      <span id="bossName" class="font-editorial text-lg font-bold text-[#d96b52] tracking-wide">Guardián del Sueño</span>
+      <span id="bossHpText" class="text-xs font-bold text-[#f3ede2]/75">300 / 300</span>
+    </div>
+    <div class="w-full h-2.5 bg-black/60 rounded-full overflow-hidden border border-[#d96b52]/40">
+      <div id="bossHpBar" class="h-full bg-gradient-to-r from-[#8f2d2d] via-[#d96b52] to-[#e2a04f] transition-all duration-150" style="width: 100%"></div>
+    </div>
+  </div>
+
+  <!-- Tutorial Contextual Dinámico -->
+  <div id="tutorialToast" class="hidden fixed top-24 left-4 z-20 max-w-xs parchment-panel rounded-2xl px-3.5 py-2.5 border-l-4 border-[#e2a04f] pointer-events-none transition-all duration-300">
+    <div class="text-[10px] uppercase tracking-widest text-[#e2a04f] font-bold mb-0.5">Susurro Onírico</div>
+    <p id="tutorialText" class="text-xs text-[#f3ede2]/90 leading-relaxed"></p>
+  </div>
+
+  <!-- Notificación de Logro / Aviso -->
+  <div id="notificationBanner" class="hidden fixed bottom-28 sm:bottom-8 left-1/2 -translate-x-1/2 z-30 parchment-panel rounded-2xl px-4 py-2.5 border border-[#e2a04f]/50 flex items-center gap-3 shadow-2xl pointer-events-none">
+    <div class="w-8 h-8 rounded-xl bg-[#e2a04f]/20 border border-[#e2a04f]/40 flex items-center justify-center text-[#e2a04f]">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9 12 2"/></svg>
+    </div>
+    <div>
+      <div id="notifTitle" class="text-xs font-bold text-[#e2a04f] uppercase tracking-wider">Aviso</div>
+      <div id="notifDesc" class="text-xs text-[#f3ede2]/90"></div>
+    </div>
+  </div>
+
+  <!-- Caja de Diálogo Narrativo -->
+  <div id="dialogueBox" class="hidden fixed bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-2xl parchment-panel rounded-3xl p-4 sm:p-5 border border-[#e2a04f]/40">
+    <div class="flex items-start gap-4">
+      <canvas id="portraitCanvas" width="64" height="64" class="w-16 h-16 rounded-2xl bg-black/40 border border-white/15 shrink-0"></canvas>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <div class="flex items-center gap-2">
+            <h3 id="dialogueSpeaker" class="font-editorial text-xl font-bold text-[#e2a04f]">Morfeo</h3>
+            <span id="dialogueMood" class="text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/10 text-[#f3ede2]/75">Sereno</span>
+          </div>
+          <span class="text-[11px] text-[#f3ede2]/50">[E / Espacio / Tocar]</span>
+        </div>
+        <p id="dialogueText" class="text-sm sm:text-base text-[#f3ede2]/95 leading-relaxed min-h-[44px]"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controles Táctiles para Móviles -->
+  <div id="mobileControls" class="hidden fixed bottom-3 left-3 right-3 z-20 flex items-end justify-between pointer-events-none">
+    <!-- Cruceta izquierda -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btnTouchLeft" class="touch-btn w-14 h-14 rounded-2xl flex items-center justify-center text-[#f3ede2]">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <button id="btnTouchRight" class="touch-btn w-14 h-14 rounded-2xl flex items-center justify-center text-[#f3ede2]">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+
+    <!-- Botones de acción derecha -->
+    <div class="flex flex-col items-end gap-2 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <button id="btnTouchSwap2" class="touch-btn px-3 h-10 rounded-xl text-xs font-bold text-[#6fb99f]">II</button>
+        <button id="btnTouchSwap1" class="touch-btn px-3 h-10 rounded-xl text-xs font-bold text-[#e2a04f]">I</button>
+        <button id="btnTouchInteract" class="touch-btn w-11 h-11 rounded-2xl flex items-center justify-center text-[#e2a04f]">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </button>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button id="btnTouchPower" class="touch-btn w-13 h-13 p-3 rounded-2xl flex items-center justify-center text-[#6fb99f]">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </button>
+        <button id="btnTouchShoot" class="touch-btn w-14 h-14 rounded-2xl flex items-center justify-center text-[#d96b52]">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+        </button>
+        <button id="btnTouchJump" class="touch-btn w-16 h-16 rounded-2xl flex items-center justify-center text-[#e2a04f]">
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla de Título / Portada -->
+  <div id="titleScreen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-gradient-to-b from-[#0b0c12]/85 via-[#12141f]/80 to-[#0b0c12]/92 backdrop-blur-sm">
+    <div class="parchment-panel rounded-3xl max-w-xl w-full p-6 sm:p-8 text-center border border-[#e2a04f]/30">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#e2a04f]/15 border border-[#e2a04f]/35 text-[#e2a04f] text-xs font-bold tracking-widest uppercase mb-3">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        Crónica del Subconsciente
+      </div>
+      <h1 class="font-editorial text-4xl sm:text-6xl font-bold text-[#f3ede2] tracking-tight mb-2">ONIRIA</h1>
+      <p class="font-editorial italic text-xl sm:text-2xl text-[#e2a04f] mb-4">El Ladrón de Sueños</p>
+      <p class="text-xs sm:text-sm text-[#f3ede2]/80 leading-relaxed max-w-md mx-auto mb-6">
+        Adéntrate en los sueños de siete almas dormidas, absorbe las leyes físicas de sus mundos y combínalas para sobrevivir a las pesadillas.
+      </p>
+
+      <!-- Selector de Dificultad -->
+      <div class="mb-6">
+        <div class="text-[11px] uppercase tracking-widest text-[#f3ede2]/60 mb-2">Intensidad del Sueño</div>
+        <div class="grid grid-cols-3 gap-2 max-w-md mx-auto">
+          <button data-diff="dreamer" class="diff-btn px-3 py-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold hover:border-[#6fb99f] transition">
+            <div class="text-[#6fb99f]">Soñador</div>
+            <div class="text-[10px] text-[#f3ede2]/60 font-normal">Sereno</div>
+          </button>
+          <button data-diff="normal" class="diff-btn px-3 py-2 rounded-xl border-2 border-[#e2a04f] bg-[#e2a04f]/15 text-xs font-bold transition">
+            <div class="text-[#e2a04f]">Vigilia</div>
+            <div class="text-[10px] text-[#f3ede2]/75 font-normal">Equilibrado</div>
+          </button>
+          <button data-diff="nightmare" class="diff-btn px-3 py-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold hover:border-[#d96b52] transition">
+            <div class="text-[#d96b52]">Pesadilla</div>
+            <div class="text-[10px] text-[#f3ede2]/60 font-normal">+40% Esencia</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button id="btnStartGame" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-[#e2a04f] to-[#d96b52] text-[#0f1016] font-bold text-sm sm:text-base shadow-lg hover:brightness-110 transition">
+          Entrar al Sueño
+        </button>
+        <button id="btnBossRushTitle" class="hidden w-full sm:w-auto px-5 py-3.5 rounded-2xl border border-[#d96b52]/50 bg-[#d96b52]/15 text-[#d96b52] font-bold text-sm hover:bg-[#d96b52]/25 transition">
+          Prueba de Pesadilla
+        </button>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-[#f3ede2]/65">
+        <div><strong class="text-[#f3ede2]">A / D:</strong> Moverse</div>
+        <div><strong class="text-[#f3ede2]">Espacio x2:</strong> Doble Salto</div>
+        <div><strong class="text-[#f3ede2]">J / Clic:</strong> Disparar</div>
+        <div><strong class="text-[#f3ede2]">Shift / F:</strong> Poder de Alma</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Prólogo Narrativo -->
+  <div id="prologueModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="parchment-panel rounded-3xl max-w-lg w-full p-6 sm:p-8 border border-[#e2a04f]/30 text-center">
+      <div class="text-xs uppercase tracking-widest text-[#e2a04f] mb-2">Prólogo</div>
+      <h2 class="font-editorial text-2xl sm:text-3xl font-bold text-[#f3ede2] mb-4">El Tejido de los Durmientes</h2>
+      <p class="font-editorial text-lg sm:text-xl text-[#f3ede2]/90 leading-relaxed mb-6">
+        “Cuando los hombres duermen, sus miedos y deseos construyen mundos enteros. Tú eres <span class="text-[#e2a04f] font-bold">Nyx</span>, el único capaz de caminar entre sus mentes, tomar prestadas las leyes de un sueño y usarlas para rescatar a quienes quedaron atrapados en su propia pesadilla.”
+      </p>
+      <button id="btnClosePrologue" class="px-7 py-3 rounded-2xl bg-[#e2a04f] text-[#0f1016] font-bold text-sm hover:brightness-110 transition">
+        Despertar en El Nexo
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal Atlas Astral (Mapa de Sueños) -->
+  <div id="mapModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+    <div class="parchment-panel rounded-3xl max-w-4xl w-full max-h-[90dvh] flex flex-col overflow-hidden border border-[#e2a04f]/30">
+      <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h2 class="font-editorial text-2xl sm:text-3xl font-bold text-[#e2a04f]">Atlas del Subconsciente</h2>
+          <p class="text-xs text-[#f3ede2]/70">Viaja entre los reinos desbloqueados y consulta el estado de cada guardián.</p>
+        </div>
+        <button class="close-modal p-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold px-3">Cerrar</button>
+      </div>
+      <div id="mapGrid" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- Modal Sastrería Astral (Tienda de Atuendos y Elixires) -->
+  <div id="shopModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+    <div class="parchment-panel rounded-3xl max-w-3xl w-full max-h-[90dvh] flex flex-col overflow-hidden border border-[#6fb99f]/30">
+      <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h2 class="font-editorial text-2xl sm:text-3xl font-bold text-[#6fb99f]">Sastrería Astral</h2>
+          <p class="text-xs text-[#f3ede2]/70">Teje túnicas con esencia onírica o destila elixires de calma.</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="px-3 py-1 rounded-xl bg-[#e2a04f]/20 text-[#e2a04f] text-xs font-bold">Esencia: <span id="shopEssenceDisplay">0</span></span>
+          <button class="close-modal p-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold px-3">Cerrar</button>
+        </div>
+      </div>
+      <div id="shopGrid" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- Modal Cuaderno de Criaturas (Bestiario) -->
+  <div id="bestiaryModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+    <div class="parchment-panel rounded-3xl max-w-3xl w-full max-h-[90dvh] flex flex-col overflow-hidden border border-[#8fa3c4]/30">
+      <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h2 class="font-editorial text-2xl sm:text-3xl font-bold text-[#8fa3c4]">Cuaderno de Criaturas</h2>
+          <p class="text-xs text-[#f3ede2]/70">Manifestaciones registradas al explorar los sueños.</p>
+        </div>
+        <button class="close-modal p-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold px-3">Cerrar</button>
+      </div>
+      <div id="bestiaryGrid" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- Modal Crónica de Hazañas (Logros) -->
+  <div id="achievementsModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+    <div class="parchment-panel rounded-3xl max-w-2xl w-full max-h-[90dvh] flex flex-col overflow-hidden border border-[#e2a04f]/30">
+      <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h2 class="font-editorial text-2xl sm:text-3xl font-bold text-[#e2a04f]">Crónica de Hazañas</h2>
+          <p class="text-xs text-[#f3ede2]/70">Hitos alcanzados en tu travesía por el subconsciente.</p>
+        </div>
+        <button class="close-modal p-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold px-3">Cerrar</button>
+      </div>
+      <div id="achievementsGrid" class="p-4 sm:p-5 overflow-y-auto space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Modal Pausa, Ajustes, Amuletos y Respaldo -->
+  <div id="pauseModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+    <div class="parchment-panel rounded-3xl max-w-xl w-full max-h-[90dvh] flex flex-col overflow-hidden border border-white/20">
+      <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
+        <h2 class="font-editorial text-2xl font-bold text-[#f3ede2]">Pausa y Ajustes</h2>
+        <button class="close-modal px-3 py-1.5 rounded-xl bg-[#e2a04f] text-[#0f1016] text-xs font-bold">Continuar</button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+            <label class="flex justify-between font-bold mb-1.5"><span>Volumen Música</span><span id="lblMusicVol">50%</span></label>
+            <input id="rngMusicVol" type="range" min="0" max="100" value="50" class="w-full accent-[#e2a04f]">
+          </div>
+          <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+            <label class="flex justify-between font-bold mb-1.5"><span>Volumen Efectos</span><span id="lblSfxVol">70%</span></label>
+            <input id="rngSfxVol" type="range" min="0" max="100" value="70" class="w-full accent-[#6fb99f]">
+          </div>
+          <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+            <label class="flex justify-between font-bold mb-1.5"><span>Escala Botones Táctiles</span><span id="lblTouchScale">100%</span></label>
+            <input id="rngTouchScale" type="range" min="75" max="135" value="100" class="w-full accent-[#e2a04f]">
+          </div>
+          <div class="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between">
+            <span class="font-bold">Vibración Háptica</span>
+            <input id="chkVibrate" type="checkbox" checked class="w-4 h-4 accent-[#6fb99f]">
+          </div>
+          <div class="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between sm:col-span-2">
+            <div>
+              <span class="font-bold block">Botones Táctiles en Pantalla</span>
+              <span class="text-[11px] text-[#f3ede2]/60">En modo Auto se muestran en móvil y se ocultan al usar teclado.</span>
+            </div>
+            <select id="selTouchMode" class="bg-[#161924] border border-white/20 rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#e2a04f]">
+              <option value="auto">Automático</option>
+              <option value="always">Siempre Visibles</option>
+              <option value="hidden">Ocultos (Solo PC)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Amuletos obtenidos -->
+        <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+          <div class="font-bold text-[#e2a04f] mb-1.5">Amuletos de los Soñadores</div>
+          <div id="pauseAmuletsList" class="text-[#f3ede2]/75 leading-relaxed">Aún no has recibido amuletos. Reúne los 4 recuerdos de un sueño y habla con su habitante.</div>
+        </div>
+
+        <!-- Acciones rápidas y Respaldo -->
+        <div class="flex flex-wrap gap-2">
+          <button id="btnReturnNexus" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 font-bold">Volver al Nexo</button>
+          <button id="btnPhotoMode" class="px-3.5 py-2 rounded-xl bg-[#e2a04f]/20 border border-[#e2a04f]/40 text-[#e2a04f] font-bold">Capturar Postal Onírica</button>
+          <button id="btnStartBossRushPause" class="px-3.5 py-2 rounded-xl bg-[#d96b52]/20 border border-[#d96b52]/40 text-[#d96b52] font-bold">Prueba de Pesadilla</button>
+          <button id="btnExportSave" class="px-3.5 py-2 rounded-xl bg-[#6fb99f]/20 border border-[#6fb99f]/40 text-[#6fb99f] font-bold">Copiar Código Respaldo</button>
+          <button id="btnToggleImport" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 font-bold">Restaurar Código</button>
+        </div>
+
+        <div id="importBox" class="hidden space-y-2">
+          <textarea id="txtImportCode" rows="2" placeholder="Pega aquí tu código de respaldo..." class="w-full p-2 rounded-xl bg-black/50 border border-white/20 text-[#f3ede2] text-xs"></textarea>
+          <button id="btnConfirmImport" class="px-4 py-1.5 rounded-xl bg-[#e2a04f] text-[#0f1016] font-bold">Aplicar Progreso</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Final / Epílogo y Nueva Partida+ -->
+  <div id="endingModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="parchment-panel rounded-3xl max-w-xl w-full p-6 sm:p-8 text-center border border-[#e2a04f]/40">
+      <div class="text-xs uppercase tracking-widest text-[#e2a04f] mb-1">Crónica Completada</div>
+      <h2 class="font-editorial text-3xl sm:text-4xl font-bold text-[#f3ede2] mb-3">El Despertar de Oniria</h2>
+      <p class="text-sm text-[#f3ede2]/85 leading-relaxed mb-5">
+        Has purificado las siete pesadillas y devuelto la calma a los soñadores. El Nexo brilla ahora con luz propia gracias a las almas que supiste comprender.
+      </p>
+      <div id="endingStats" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6 text-xs"></div>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button id="btnNewGamePlus" class="w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-[#e2a04f] to-[#d96b52] text-[#0f1016] font-bold text-sm">
+          Iniciar Sueño Lúcido (NG+)
+        </button>
+        <button id="btnContinueExplore" class="w-full sm:w-auto px-6 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-[#f3ede2] font-bold text-sm">
+          Seguir Explorando
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // --- SISTEMA DE AUDIO PROCEDURAL ---
+      const audioSys = {
+        ctx: null,
+        musicVol: 0.5,
+        sfxVol: 0.7,
+        muted: false,
+        step: 0,
+        lastNoteTime: 0,
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+        playTone(freq, duration = 0.18, type = 'sine', vol = 0.15, slideTo = null) {
+          if (!this.ctx || this.sfxVol <= 0) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+            gain.gain.setValueAtTime(vol * this.sfxVol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+          } catch (_) {}
+        },
+        sfxJump(doubleJump = false) {
+          this.playTone(doubleJump ? 420 : 280, 0.16, 'triangle', 0.16, doubleJump ? 680 : 460);
+        },
+        sfxShoot(charged = false) {
+          if (charged) {
+            this.playTone(320, 0.32, 'sawtooth', 0.2, 880);
+            this.playTone(640, 0.28, 'sine', 0.18, 1200);
+          } else {
+            this.playTone(580, 0.12, 'sine', 0.14, 240);
+          }
+        },
+        sfxHit() {
+          this.playTone(170, 0.14, 'square', 0.14, 85);
+        },
+        sfxSoul() {
+          [440, 554, 659, 880].forEach((f, idx) => {
+            setTimeout(() => this.playTone(f, 0.28, 'sine', 0.16), idx * 75);
+          });
+        },
+        sfxText() {
+          this.playTone(740 + Math.random() * 140, 0.045, 'sine', 0.05);
+        },
+        sfxError() {
+          this.playTone(150, 0.22, 'sawtooth', 0.15, 110);
+        },
+        updateMusic(time, realmId) {
+          if (!this.ctx || this.musicVol <= 0 || time - this.lastNoteTime < 0.55) return;
+          this.lastNoteTime = time;
+          const scales = {
+            nexus: [261.63, 329.63, 392.00, 493.88, 523.25],
+            icarus: [293.66, 369.99, 440.00, 554.37, 659.25],
+            inverted: [246.94, 293.66, 369.99, 440.00, 587.33],
+            echo: [220.00, 261.63, 311.13, 392.00, 466.16],
+            sea: [196.00, 246.94, 293.66, 369.99, 440.00],
+            forge: [174.61, 220.00, 261.63, 329.63, 392.00],
+            garden: [261.63, 329.63, 392.00, 493.88, 659.25],
+            abyss: [164.81, 196.00, 246.94, 311.13, 392.00],
+            epilogue: [261.63, 329.63, 392.00, 493.88, 587.33, 659.25]
+          };
+          const scale = scales[realmId] || scales.nexus;
+          const note = scale[(this.step * 3 + (this.step % 2)) % scale.length];
+          this.step++;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(note, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.045 * this.musicVol, now + 0.15);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.1);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 1.15);
+          } catch (_) {}
+        }
+      };
+
+      // --- DEFINICIÓN DE REGLAS / ALMAS ROBABLES ---
+      const RULES = {
+        flight: {
+          id: 'flight',
+          name: 'Vuelo Etéreo',
+          short: 'Vuelo',
+          color: '#e2a04f',
+          desc: 'Mantén Espacio en el aire para planear suavemente.',
+          svg: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/></svg>'
+        },
+        gravity: {
+          id: 'gravity',
+          name: 'Inversión Astral',
+          short: 'Gravedad',
+          color: '#8fa3c4',
+          desc: 'Pulsa Shift / F para invertir tu gravedad y caminar por los techos.',
+          svg: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 10 12 5 17 10"/><polyline points="7 14 12 19 17 14"/></svg>'
+        },
+        calm: {
+          id: 'calm',
+          name: 'Ojo de Calma',
+          short: 'Calma',
+          color: '#6fb99f',
+          desc: 'Pulsa Shift / F para revelar puentes espectrales y apaciguar Ecos del Miedo.',
+          svg: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
+        },
+        chrono: {
+          id: 'chrono',
+          name: 'Dilatación Temporal',
+          short: 'Tiempo',
+          color: '#d4a5ff',
+          desc: 'Pulsa Shift / F para ralentizar enemigos y proyectiles al 35%.',
+          svg: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>'
+        },
+        blink: {
+          id: 'blink',
+          name: 'Paso Umbral',
+          short: 'Umbral',
+          color: '#d96b52',
+          desc: 'Pulsa Shift / F para teletransportarte hacia adelante atravesando peligros.',
+          svg: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
+        }
+      };
+
+      // --- CATÁLOGO DE ATUENDOS ---
+      const OUTFITS = [
+        { id: 'default', name: 'Manto del Viajero', cost: 0, cloak: '#2c354d', scarf: '#e2a04f', bonus: 'Equilibrio onírico natural.' },
+        { id: 'dawn', name: 'Túnica del Alba', cost: 120, cloak: '#7c4d2b', scarf: '#f4c97a', bonus: '+15% Esencia obtenida.' },
+        { id: 'void', name: 'Ropaje del Vacío', cost: 260, cloak: '#1b1629', scarf: '#9d7ce8', bonus: '+18% Probabilidad de golpe crítico.' },
+        { id: 'hunter', name: 'Capa Cazapesadillas', cost: 420, cloak: '#4a1f24', scarf: '#6fb99f', bonus: '+22% Daño de disparos astrales.' }
+      ];
+
+      // --- BESTIARIO ---
+      const BESTIARY_DATA = {
+        sentinel: { name: 'Centinela de Duda', hp: 35, skill: 'Patrulla plataformas y embiste al detectar movimiento.', weakness: 'Vulnerable a disparos astrales y saltos superiores.' },
+        moth: { name: 'Polilla de Insomnio', hp: 28, skill: 'Vuela en ondas erráticas dificultando la puntería.', weakness: 'La Dilatación Temporal frena su vuelo.' },
+        echo: { name: 'Eco del Miedo', hp: 45, skill: 'Se vuelve veloz y agresivo cuando corres cerca.', weakness: 'El Ojo de Calma lo vuelve inofensivo.' },
+        mirage: { name: 'Espejismo Errante', hp: 40, skill: 'Dispara proyectiles sombríos a distancia.', weakness: 'La Onda Astral cargada disipa sus disparos.' },
+        boss: { name: 'Guardián del Sueño', hp: 350, skill: 'Manifestación mayor que custodia el corazón de cada sueño.', weakness: 'Combina dos almas para esquivar sus ráfagas.' }
+      };
+
+      // --- LOGROS / HAZAÑAS ---
+      const ACHIEVEMENTS = [
+        { id: 'first_soul', title: 'Ladrón de Leyes', desc: 'Absorbe tu primera alma de regla física.' },
+        { id: 'synergy', title: 'Tejedor Dual', desc: 'Equipa un Alma Primaria y un Alma Secundaria a la vez.' },
+        { id: 'slayer_15', title: 'Cazador de Sombras', desc: 'Disipa 15 criaturas oníricas.' },
+        { id: 'first_boss', title: 'Despertar Sereno', desc: 'Purifica a tu primer Guardián de Sueño.' },
+        { id: 'amulet_1', title: 'Vínculo Onírico', desc: 'Obtén el amuleto de un soñador reuniendo sus 4 recuerdos.' },
+        { id: 'all_souls', title: 'Señor de las Cinco Leyes', desc: 'Reúne las 5 almas robables del subconsciente.' },
+        { id: 'clear_game', title: 'Arquitecto de la Vigilia', desc: 'Purifica los siete sueños y completa la historia.' }
+      ];
+
+      // --- MUNDOS / SUEÑOS ---
+      const REALMS_ORDER = ['nexus', 'icarus', 'inverted', 'echo', 'sea', 'forge', 'garden', 'abyss'];
+      const REALMS = {
+        nexus: {
+          id: 'nexus',
+          title: 'El Nexo Onírico',
+          subtitle: 'Santuario entre Mentes',
+          bgTop: '#131624',
+          bgBot: '#1d2236',
+          accent: '#e2a04f',
+          width: 4800,
+          soulRule: null,
+          requiresBoss: null,
+          npc: {
+            name: 'Morfeo',
+            mood: 'Guía',
+            x: 340,
+            color: '#e2a04f',
+            hat: 'hood',
+            lines: [
+              'Bienvenido al Nexo, Nyx. Cada arco de piedra conduce a la mente de un durmiente.',
+              'Entra primero en el Observatorio de Ícaro a tu derecha. Absorbe su alma y úsala en otros mundos.'
+            ],
+            repeatLines: [
+              'Recuerda: puedes equipar dos almas a la vez (I y II) para combinar sus leyes físicas.',
+              'Cuando purifiques a un guardián, el siguiente portal romperá su sello.'
+            ]
+          }
+        },
+        icarus: {
+          id: 'icarus',
+          title: 'Sueño I: Observatorio de Ícaro',
+          subtitle: 'Cielos de Bronce',
+          bgTop: '#2a1f1d',
+          bgBot: '#4a3525',
+          accent: '#e2a04f',
+          width: 3800,
+          soulRule: 'flight',
+          requiresBoss: null,
+          bossName: 'Serafín de Plomo',
+          amulet: { id: 'icarus_amulet', name: 'Pluma de Ícaro', desc: '+20% Cadencia de disparo astral.' },
+          npc: {
+            name: 'Solis',
+            mood: 'Anhelante',
+            x: 280,
+            color: '#f4c97a',
+            hat: 'crown',
+            lines: [
+              'Soñé que tocaba el sol, pero mis alas se volvieron de bronce pesado.',
+              'Toma el Alma del Vuelo Etéreo en lo alto de la torre y libera al Serafín que encadena el cielo.'
+            ],
+            repeatLines: [
+              'Con el Vuelo Etéreo podrás planear sobre los abismos de cualquier pesadilla.'
+            ]
+          }
+        },
+        inverted: {
+          id: 'inverted',
+          title: 'Sueño II: La Torre Invertida',
+          subtitle: 'Péndulo del Vértigo',
+          bgTop: '#151b2b',
+          bgBot: '#24304a',
+          accent: '#8fa3c4',
+          width: 4000,
+          soulRule: 'gravity',
+          requiresBoss: 'icarus',
+          bossName: 'Cronos Invertido',
+          amulet: { id: 'inverted_amulet', name: 'Brújula del Abismo', desc: '+15% Probabilidad de golpe crítico.' },
+          npc: {
+            name: 'Vesper',
+            mood: 'Perplejo',
+            x: 280,
+            color: '#8fa3c4',
+            hat: 'wizard',
+            lines: [
+              'Aquí arriba y abajo perdieron su significado. Camino por las bóvedas para no caer al vacío.',
+              'Absorbe la Inversión Astral y úsala para alcanzar las terrazas invertidas.'
+            ],
+            repeatLines: [
+              'Pulsa Shift o el botón de poder para invertir tu gravedad en cualquier instante.'
+            ]
+          }
+        },
+        echo: {
+          id: 'echo',
+          title: 'Sueño III: Pesadilla del Eco',
+          subtitle: 'Bosque de Susurros',
+          bgTop: '#111d1b',
+          bgBot: '#1d332f',
+          accent: '#6fb99f',
+          width: 4200,
+          soulRule: 'calm',
+          requiresBoss: 'inverted',
+          bossName: 'Hidra del Insomnio',
+          amulet: { id: 'echo_amulet', name: 'Lágrima Serena', desc: 'Regenera +1 punto de vitalidad cada 2 segundos.' },
+          npc: {
+            name: 'Lira',
+            mood: 'Temerosa',
+            x: 280,
+            color: '#6fb99f',
+            hat: 'hood',
+            lines: [
+              'Las sombras se alimentan del pánico. Cuanto más rápido huyes, más feroces se vuelven.',
+              'El Ojo de Calma revela los senderos invisibles y serena a los Ecos del Miedo.'
+            ],
+            repeatLines: [
+              'Activa el Ojo de Calma para cruzar los puentes translúcidos.'
+            ]
+          }
+        },
+        sea: {
+          id: 'sea',
+          title: 'Sueño IV: El Mar Sumergido',
+          subtitle: 'Abismo de Coral',
+          bgTop: '#12192c',
+          bgBot: '#1e2c4a',
+          accent: '#d4a5ff',
+          width: 4400,
+          soulRule: 'chrono',
+          requiresBoss: 'echo',
+          bossName: 'Leviatán de Arena',
+          amulet: { id: 'sea_amulet', name: 'Caracola Eterna', desc: '+25% Duración de poderes activos.' },
+          npc: {
+            name: 'Kael',
+            mood: 'Melancólico',
+            x: 280,
+            color: '#d4a5ff',
+            hat: 'diver',
+            lines: [
+              'El tiempo se hundió en este océano de recuerdos. Todo se mueve como una marea interminable.',
+              'Toma la Dilatación Temporal para congelar la furia de las corrientes.'
+            ],
+            repeatLines: [
+              'La Dilatación Temporal ralentiza tanto a los enemigos como a sus proyectiles.'
+            ]
+          }
+        },
+        forge: {
+          id: 'forge',
+          title: 'Sueño V: La Forja de Ceniza',
+          subtitle: 'Crisol del Rencor',
+          bgTop: '#261414',
+          bgBot: '#42201d',
+          accent: '#d96b52',
+          width: 4500,
+          soulRule: 'blink',
+          requiresBoss: 'sea',
+          bossName: 'Coloso de Escoria',
+          amulet: { id: 'forge_amulet', name: 'Ascua Viva', desc: '+25% Daño en disparos y ondas astrales.' },
+          npc: {
+            name: 'Ignis',
+            mood: 'Resuelto',
+            x: 280,
+            color: '#d96b52',
+            hat: 'smith',
+            lines: [
+              'Forjé muros de hierro alrededor de mi corazón hasta quedar encerrado dentro.',
+              'Con el Paso Umbral podrás atravesar el espacio en un parpadeo.'
+            ],
+            repeatLines: [
+              'El Paso Umbral te impulsa hacia adelante volviéndote intangible por un instante.'
+            ]
+          }
+        },
+        garden: {
+          id: 'garden',
+          title: 'Sueño VI: El Jardín de Ecos',
+          subtitle: 'Invernadero Olvidado',
+          bgTop: '#16221b',
+          bgBot: '#263b2e',
+          accent: '#8fd19e',
+          width: 4700,
+          soulRule: null,
+          requiresBoss: 'forge',
+          bossName: 'Dama de Espinas',
+          amulet: { id: 'garden_amulet', name: 'Semilla del Alba', desc: '+25% Esencia onírica al derrotar enemigos.' },
+          npc: {
+            name: 'Aria',
+            mood: 'Esperanzada',
+            x: 280,
+            color: '#8fd19e',
+            hat: 'crown',
+            lines: [
+              'Aquí se entrelazan todas las leyes que has aprendido: vuelo, gravedad, calma y umbral.',
+              'Demuestra tu maestría combinando tus almas para alcanzar el corazón del jardín.'
+            ],
+            repeatLines: [
+              'Tras este jardín solo queda el Abismo de Cristal donde duerme el Arquitecto.'
+            ]
+          }
+        },
+        abyss: {
+          id: 'abyss',
+          title: 'Sueño VII: El Abismo de Cristal',
+          subtitle: 'Núcleo de la Pesadilla',
+          bgTop: '#12101c',
+          bgBot: '#241c38',
+          accent: '#f0b86e',
+          width: 4900,
+          soulRule: null,
+          requiresBoss: 'garden',
+          bossName: 'El Arquitecto del Abismo',
+          amulet: null,
+          npc: {
+            name: 'Morfeo',
+            mood: 'Solemne',
+            x: 280,
+            color: '#e2a04f',
+            hat: 'hood',
+            lines: [
+              'Has llegado al origen de todas las pesadillas. El Arquitecto teje los miedos de los siete durmientes.',
+              'Usa todo lo que has robado y aprendido. Purifica el Abismo y devuelve la paz.'
+            ],
+            repeatLines: [
+              'El Arquitecto aguarda al final del sendero de cristal.'
+            ]
+          }
+        },
+        epilogue: {
+          id: 'epilogue',
+          title: 'El Nexo Iluminado',
+          subtitle: 'Epílogo',
+          bgTop: '#1c2438',
+          bgBot: '#334263',
+          accent: '#f4c97a',
+          width: 1800,
+          soulRule: null,
+          requiresBoss: null,
+          npc: {
+            name: 'Morfeo',
+            mood: 'Agradecido',
+            x: 900,
+            color: '#f4c97a',
+            hat: 'hood',
+            lines: [
+              'Mira a tu alrededor, Nyx. Solis, Vesper, Lira, Kael, Ignis y Aria han despertado en paz.',
+              'Tu nombre quedará grabado entre las estrellas del subconsciente.'
+            ],
+            repeatLines: [
+              'Habla con cualquiera de los soñadores o abre el cuadro final cuando estés listo.'
+            ]
+          }
+        }
+      };
+
+      // --- ESTADO GLOBAL PERSISTENTE ---
+      const SAVE_KEY = 'oniria_dream_thief_save_v1';
+      let gameState = {
+        started: false,
+        paused: false,
+        difficulty: 'normal',
+        ngPlus: 0,
+        realm: 'nexus',
+        bossRush: false,
+        bossRushIndex: 0,
+        bossRushStartTime: 0,
+        essence: 0,
+        xp: 0,
+        level: 1,
+        kills: 0,
+        potions: 2,
+        unlockedSouls: [],
+        primarySoul: null,
+        secondarySoul: null,
+        defeatedBosses: [],
+        collectedMemories: {},
+        amulets: [],
+        ownedOutfits: ['default'],
+        equippedOutfit: 'default',
+        discoveredEnemies: [],
+        achievements: [],
+        tutorialSeen: {}
+      };
+
+      function saveGame() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(gameState));
+        } catch (_) {}
+      }
+
+      function loadSavedGame() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            gameState = Object.assign(gameState, parsed);
+          }
+        } catch (_) {}
+      }
+      loadSavedGame();
+
+      // --- ENTIDADES Y FÍSICA ---
+      const player = {
+        x: 160,
+        y: 300,
+        w: 28,
+        h: 42,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        onGround: false,
+        jumpsLeft: 2,
+        coyoteTimer: 0,
+        jumpBuffer: 0,
+        gravityDir: 1,
+        hp: 100,
+        maxHp: 100,
+        invulnTimer: 0,
+        shootCooldown: 0,
+        chargeTime: 0,
+        isCharging: false,
+        powerActive: false,
+        powerTimer: 0,
+        powerCooldown: 0,
+        checkpointX: 160,
+        checkpointY: 300,
+        scarf: Array.from({ length: 5 }, () => ({ x: 160, y: 300 })),
+        squashX: 1,
+        squashY: 1,
+        regenTimer: 0
+      };
+
+      let camera = { x: 0, y: 0, shake: 0 };
+      let platforms = [];
+      let hazards = [];
+      let enemies = [];
+      let projectiles = [];
+      let particles = [];
+      let floatingTexts = [];
+      let memories = [];
+      let checkpoints = [];
+      let soulOrb = null;
+      let boss = null;
+      let portals = [];
+      let epilogueNpcs = [];
+      let comboCount = 0;
+      let comboTimer = 0;
+
+      // --- CONTROLES ---
+      const keys = {};
+      let touchDisplayMode = 'auto'; // 'auto' | 'always' | 'hidden'
+
+      function updateTouchVisibility(triggeredBy = null) {
+        const mc = document.getElementById('mobileControls');
+        if (!mc || !gameState.started) return;
+        if (touchDisplayMode === 'always') {
+          mc.classList.remove('hidden');
+          return;
+        }
+        if (touchDisplayMode === 'hidden') {
+          mc.classList.add('hidden');
+          return;
+        }
+        // Modo automático inteligente
+        if (triggeredBy === 'keyboard') {
+          mc.classList.add('hidden');
+        } else if (triggeredBy === 'touch') {
+          mc.classList.remove('hidden');
+        } else {
+          const isMobileScreen = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && window.innerWidth <= 1024);
+          mc.classList.toggle('hidden', !isMobileScreen);
+        }
+      }
+
+      function checkOrientation() {
+        const notice = document.getElementById('rotateNotice');
+        if (!notice) return;
+        const isSmallPortrait = window.innerWidth < 600 && window.innerHeight > window.innerWidth && ('ontouchstart' in window);
+        notice.classList.toggle('hidden', !isSmallPortrait);
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+        audioSys.init();
+        if (['a', 'd', 'w', ' ', 'arrowleft', 'arrowright', 'arrowup', 'j', 'z'].includes(k)) {
+          updateTouchVisibility('keyboard');
+        }
+
+        if (!gameState.started) return;
+
+        if (!document.getElementById('dialogueBox').classList.contains('hidden')) {
+          if (k === 'e' || k === ' ' || k === 'enter') {
+            e.preventDefault();
+            advanceDialogue();
+          }
+          return;
+        }
+
+        if (k === 'p' || k === 'escape') {
+          togglePauseModal();
+          return;
+        }
+        if (gameState.paused) return;
+
+        if (k === ' ' || k === 'w' || k === 'arrowup') {
+          e.preventDefault();
+          player.jumpBuffer = 0.14;
+        }
+        if (k === 'j' || k === 'z') {
+          player.isCharging = true;
+        }
+        if (k === 'shift' || k === 'f') {
+          triggerSoulPower();
+        }
+        if (k === 'e') {
+          handleInteract();
+        }
+        if (k === 'h') {
+          useHealingPotion();
+        }
+        if (k === 'm') toggleModal('mapModal');
+        if (k === 't') toggleModal('shopModal');
+        if (k === 'b') toggleModal('bestiaryModal');
+        if (k === 'l') toggleModal('achievementsModal');
+        if (k === 'q') cyclePrimarySoul();
+        if (k === 'c') cycleSecondarySoul();
+        if (['1', '2', '3', '4', '5'].includes(k)) {
+          const idx = parseInt(k, 10) - 1;
+          const ruleId = gameState.unlockedSouls[idx];
+          if (ruleId) {
+            if (e.shiftKey) equipRule(ruleId, 2);
+            else equipRule(ruleId, 1);
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        keys[k] = false;
+        if (k === 'j' || k === 'z') {
+          if (player.isCharging) {
+            releaseAttack();
+          }
+        }
+      });
+
+      canvas.addEventListener('mousedown', (e) => {
+        audioSys.init();
+        if (!gameState.started || gameState.paused) return;
+        if (!document.getElementById('dialogueBox').classList.contains('hidden')) {
+          advanceDialogue();
+          return;
+        }
+        if (e.button === 0) {
+          player.isCharging = true;
+        } else if (e.button === 2) {
+          triggerSoulPower();
+        }
+      });
+      canvas.addEventListener('mouseup', (e) => {
+        if (e.button === 0 && player.isCharging) {
+          releaseAttack();
+        }
+      });
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // --- CONTROLES TÁCTILES ---
+      function setupTouchControls() {
+        window.addEventListener('touchstart', () => updateTouchVisibility('touch'), { passive: true });
+        const bindHold = (id, onDown, onUp) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            audioSys.init();
+            el.classList.add('active');
+            if (document.getElementById('chkVibrate').checked && navigator.vibrate) navigator.vibrate(12);
+            onDown();
+          }, { passive: false });
+          const end = (e) => {
+            e.preventDefault();
+            el.classList.remove('active');
+            if (onUp) onUp();
+          };
+          el.addEventListener('touchend', end, { passive: false });
+          el.addEventListener('touchcancel', end, { passive: false });
+        };
+
+        bindHold('btnTouchLeft', () => { keys['a'] = true; }, () => { keys['a'] = false; });
+        bindHold('btnTouchRight', () => { keys['d'] = true; }, () => { keys['d'] = false; });
+        bindHold('btnTouchJump', () => {
+          keys[' '] = true;
+          player.jumpBuffer = 0.15;
+        }, () => { keys[' '] = false; });
+        bindHold('btnTouchShoot', () => { player.isCharging = true; }, () => { if (player.isCharging) releaseAttack(); });
+        bindHold('btnTouchPower', () => { triggerSoulPower(); });
+        bindHold('btnTouchInteract', () => { handleInteract(); });
+        bindHold('btnTouchSwap1', () => { cyclePrimarySoul(); });
+        bindHold('btnTouchSwap2', () => { cycleSecondarySoul(); });
+      }
+      setupTouchControls();
+
+      // --- FUNCIONES DE PROGRESIÓN Y UTILIDAD ---
+      function getMaxHp() {
+        return 100 + (gameState.level - 1) * 15;
+      }
+
+      function getNextLevelXp() {
+        return 60 + (gameState.level - 1) * 45;
+      }
+
+      function hasAmulet(id) {
+        return gameState.amulets.includes(id);
+      }
+
+      function showNotification(title, desc) {
+        const banner = document.getElementById('notificationBanner');
+        document.getElementById('notifTitle').textContent = title;
+        document.getElementById('notifDesc').textContent = desc;
+        banner.classList.remove('hidden');
+        clearTimeout(banner._timer);
+        banner._timer = setTimeout(() => banner.classList.add('hidden'), 3400);
+      }
+
+      function showTutorial(key, text) {
+        if (gameState.tutorialSeen[key]) return;
+        gameState.tutorialSeen[key] = true;
+        saveGame();
+        const toast = document.getElementById('tutorialToast');
+        document.getElementById('tutorialText').textContent = text;
+        toast.classList.remove('hidden');
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => toast.classList.add('hidden'), 5200);
+      }
+
+      function unlockAchievement(id) {
+        if (gameState.achievements.includes(id)) return;
+        const ach = ACHIEVEMENTS.find(a => a.id === id);
+        if (!ach) return;
+        gameState.achievements.push(id);
+        saveGame();
+        audioSys.sfxSoul();
+        showNotification('Hazaña Desbloqueada', ach.title);
+      }
+
+      function checkAchievements() {
+        if (gameState.unlockedSouls.length >= 1) unlockAchievement('first_soul');
+        if (gameState.primarySoul && gameState.secondarySoul && gameState.primarySoul !== gameState.secondarySoul) {
+          unlockAchievement('synergy');
+        }
+        if (gameState.kills >= 15) unlockAchievement('slayer_15');
+        if (gameState.defeatedBosses.length >= 1) unlockAchievement('first_boss');
+        if (gameState.amulets.length >= 1) unlockAchievement('amulet_1');
+        if (gameState.unlockedSouls.length >= 5) unlockAchievement('all_souls');
+        if (gameState.defeatedBosses.includes('abyss')) unlockAchievement('clear_game');
+      }
+
+      function spawnFloatingText(x, y, text, color = '#f3ede2') {
+        floatingTexts.push({ x, y, text, color, life: 1.0, vy: -36 });
+      }
+
+      function spawnParticles(x, y, color, count = 10, speed = 130) {
+        for (let i = 0; i < count; i++) {
+          if (particles.length > 220) particles.shift();
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (0.3 + Math.random() * 0.7) * speed;
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: 2 + Math.random() * 3.5,
+            color,
+            life: 0.45 + Math.random() * 0.45,
+            maxLife: 0.9
+          });
+        }
+      }
+
+      function gainXpAndEssence(xpGain, essenceGain, x, y) {
+        let essMult = 1;
+        if (gameState.difficulty === 'nightmare') essMult += 0.4;
+        if (gameState.equippedOutfit === 'dawn') essMult += 0.15;
+        if (hasAmulet('garden_amulet')) essMult += 0.25;
+        essMult += Math.min(0.5, comboCount * 0.05);
+
+        const finalEssence = Math.round(essenceGain * essMult);
+        gameState.essence += finalEssence;
+        gameState.xp += xpGain;
+        spawnFloatingText(x, y - 16, `+${finalEssence} Esencia`, '#e2a04f');
+
+        while (gameState.xp >= getNextLevelXp()) {
+          gameState.xp -= getNextLevelXp();
+          gameState.level++;
+          player.maxHp = getMaxHp();
+          player.hp = player.maxHp;
+          audioSys.sfxSoul();
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#6fb99f', 24, 180);
+          showNotification(`Nivel ${gameState.level} Alcanzado`, 'Vitalidad máxima y poder astral incrementados.');
+        }
+        updateHud();
+        saveGame();
+      }
+
+      function useHealingPotion() {
+        if (gameState.potions <= 0 || player.hp >= player.maxHp) return;
+        gameState.potions--;
+        const heal = Math.round(player.maxHp * 0.55);
+        player.hp = Math.min(player.maxHp, player.hp + heal);
+        audioSys.sfxSoul();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#6fb99f', 18, 140);
+        spawnFloatingText(player.x, player.y - 12, `+${heal} Vitalidad`, '#6fb99f');
+        updateHud();
+        saveGame();
+      }
+
+      // --- GESTIÓN DE ALMAS EQUIPADAS ---
+      function isRuleEquipped(ruleId) {
+        return gameState.primarySoul === ruleId || gameState.secondarySoul === ruleId;
+      }
+
+      function equipRule(ruleId, slot = 1) {
+        if (!gameState.unlockedSouls.includes(ruleId)) return;
+        if (slot === 1) {
+          if (gameState.secondarySoul === ruleId) gameState.secondarySoul = gameState.primarySoul;
+          gameState.primarySoul = ruleId;
+        } else {
+          if (gameState.primarySoul === ruleId) gameState.primarySoul = gameState.secondarySoul;
+          gameState.secondarySoul = ruleId;
+        }
+        if (!isRuleEquipped('gravity') && player.gravityDir === -1) {
+          player.gravityDir = 1;
+        }
+        audioSys.playTone(520, 0.14, 'sine', 0.14, 720);
+        checkAchievements();
+        updateHud();
+        saveGame();
+      }
+
+      function cyclePrimarySoul() {
+        if (gameState.unlockedSouls.length === 0) return;
+        const idx = gameState.unlockedSouls.indexOf(gameState.primarySoul);
+        const next = gameState.unlockedSouls[(idx + 1) % gameState.unlockedSouls.length];
+        equipRule(next, 1);
+      }
+
+      function cycleSecondarySoul() {
+        if (gameState.unlockedSouls.length < 2) return;
+        const idx = gameState.unlockedSouls.indexOf(gameState.secondarySoul);
+        const next = gameState.unlockedSouls[(idx + 1) % gameState.unlockedSouls.length];
+        equipRule(next, 2);
+      }
+
+      function triggerSoulPower() {
+        if (player.powerCooldown > 0) return;
+        const activeRules = [gameState.primarySoul, gameState.secondarySoul].filter(Boolean);
+        if (activeRules.length === 0) return;
+
+        let used = false;
+        const durMult = hasAmulet('sea_amulet') ? 1.25 : 1.0;
+
+        if (activeRules.includes('gravity')) {
+          player.gravityDir *= -1;
+          player.vy = player.gravityDir * 120;
+          player.onGround = false;
+          audioSys.playTone(300, 0.22, 'triangle', 0.18, player.gravityDir === -1 ? 620 : 180);
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#8fa3c4', 14, 130);
+          used = true;
+        }
+
+        if (activeRules.includes('blink')) {
+          const dashDist = 145 * player.facing;
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#d96b52', 14, 150);
+          player.x = Math.max(40, Math.min(REALMS[gameState.realm].width - 60, player.x + dashDist));
+          player.invulnTimer = Math.max(player.invulnTimer, 0.35);
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#d96b52', 14, 150);
+          audioSys.playTone(680, 0.16, 'sawtooth', 0.15, 220);
+          used = true;
+        }
+
+        if (activeRules.includes('calm') || activeRules.includes('chrono')) {
+          player.powerActive = true;
+          player.powerTimer = 4.5 * durMult;
+          audioSys.playTone(460, 0.3, 'sine', 0.16, 690);
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#6fb99f', 18, 140);
+          used = true;
+        }
+
+        if (used) {
+          player.powerCooldown = 0.75;
+        }
+      }
+
+      // --- DISPARO ASTRAL Y ONDA CARGADA ---
+      function releaseAttack() {
+        const charged = player.chargeTime >= 0.45;
+        player.isCharging = false;
+        player.chargeTime = 0;
+        if (player.shootCooldown > 0) return;
+
+        const baseCd = hasAmulet('icarus_amulet') ? 0.22 : 0.28;
+        player.shootCooldown = charged ? 0.42 : baseCd;
+
+        let dmg = (14 + gameState.level * 3) * (charged ? 2.6 : 1);
+        if (gameState.equippedOutfit === 'hunter') dmg *= 1.22;
+        if (hasAmulet('forge_amulet')) dmg *= 1.25;
+
+        let critChance = 0.08;
+        if (gameState.equippedOutfit === 'void') critChance += 0.18;
+        if (hasAmulet('inverted_amulet')) critChance += 0.15;
+        const isCrit = Math.random() < critChance;
+        if (isCrit) dmg *= 1.75;
+
+        const shots = charged ? [0] : (gameState.level >= 5 ? [-0.12, 0, 0.12] : (gameState.level >= 3 ? [-0.07, 0.07] : [0]));
+        shots.forEach((ang) => {
+          projectiles.push({
+            x: player.x + (player.facing === 1 ? player.w + 4 : -10),
+            y: player.y + player.h * 0.45,
+            vx: Math.cos(ang) * (charged ? 640 : 540) * player.facing,
+            vy: Math.sin(ang) * 540,
+            radius: charged ? 14 : 6,
+            fromPlayer: true,
+            charged,
+            pierce: charged ? 4 : 1,
+            dmg: Math.round(dmg),
+            isCrit,
+            life: 1.4
+          });
+        });
+
+        audioSys.sfxShoot(charged);
+      }
+
+      // --- CONSTRUCCIÓN DE MUNDOS ---
+      function getRealmLockReason(realmId) {
+        const r = REALMS[realmId];
+        if (!r || !r.requiresBoss) return null;
+        if (!gameState.defeatedBosses.includes(r.requiresBoss)) {
+          const prev = REALMS[r.requiresBoss];
+          return `Purifica primero a ${prev.bossName} en ${prev.title}.`;
+        }
+        return null;
+      }
+
+      function loadRealm(realmId, isBossRush = false) {
+        const lockReason = getRealmLockReason(realmId);
+        if (lockReason && !isBossRush) {
+          audioSys.sfxError();
+          showNotification('Portal Sellado', lockReason);
+          return;
+        }
+
+        gameState.realm = realmId;
+        gameState.bossRush = isBossRush;
+        const realm = REALMS[realmId];
+        const H = 720;
+
+        platforms = [];
+        hazards = [];
+        enemies = [];
+        projectiles = [];
+        particles = [];
+        floatingTexts = [];
+        memories = [];
+        checkpoints = [];
+        portals = [];
+        epilogueNpcs = [];
+        soulOrb = null;
+        boss = null;
+
+        player.gravityDir = 1;
+        player.vx = 0;
+        player.vy = 0;
+        player.powerActive = false;
+        player.powerTimer = 0;
+
+        if (isBossRush) {
+          const rushOrder = ['icarus', 'inverted', 'echo', 'sea', 'forge', 'garden', 'abyss'];
+          const currentRushRealm = REALMS[rushOrder[gameState.bossRushIndex]];
+          platforms.push({ x: 0, y: 610, w: 1400, h: 120, type: 'solid' });
+          platforms.push({ x: 240, y: 470, w: 220, h: 20, type: 'solid' });
+          platforms.push({ x: 940, y: 470, w: 220, h: 20, type: 'solid' });
+          platforms.push({ x: 560, y: 360, w: 280, h: 20, type: 'solid' });
+          player.x = 180;
+          player.y = 540;
+          player.checkpointX = 180;
+          player.checkpointY = 540;
+          spawnBoss(1120, 520, currentRushRealm.bossName, rushOrder[gameState.bossRushIndex]);
+          updateHud();
+          return;
+        }
+
+        if (realmId === 'nexus') {
+          // Santuario amplio con terrazas elevadas y portales espaciados
+          platforms.push({ x: 0, y: 620, w: 4800, h: 140, type: 'solid' });
+          const dreamIds = ['icarus', 'inverted', 'echo', 'sea', 'forge', 'garden', 'abyss'];
+          dreamIds.forEach((dId, i) => {
+            const px = 760 + i * 560;
+            const py = i % 2 === 0 ? 540 : 450;
+            platforms.push({ x: px - 130, y: py, w: 260, h: 24, type: 'solid' });
+            if (i % 2 === 1) {
+              platforms.push({ x: px - 260, y: 535, w: 110, h: 18, type: 'solid' });
+            }
+            portals.push({
+              x: px,
+              y: py - 78,
+              targetRealm: dId,
+              title: REALMS[dId].title,
+              accent: REALMS[dId].accent
+            });
+          });
+          player.x = 180;
+          player.y = 550;
+          player.checkpointX = 180;
+          player.checkpointY = 550;
+          showTutorial('nexus_intro', 'Camina hacia la derecha y pulsa [E] frente al portal abierto del Observatorio de Ícaro.');
+        } else if (realmId === 'epilogue') {
+          platforms.push({ x: 0, y: 610, w: 1800, h: 140, type: 'solid' });
+          platforms.push({ x: 500, y: 510, w: 800, h: 22, type: 'solid' });
+          const cast = [
+            { name: 'Solis', x: 560, color: '#f4c97a', hat: 'crown' },
+            { name: 'Vesper', x: 680, color: '#8fa3c4', hat: 'wizard' },
+            { name: 'Lira', x: 800, color: '#6fb99f', hat: 'hood' },
+            { name: 'Kael', x: 1000, color: '#d4a5ff', hat: 'diver' },
+            { name: 'Ignis', x: 1120, color: '#d96b52', hat: 'smith' },
+            { name: 'Aria', x: 1240, color: '#8fd19e', hat: 'crown' }
+          ];
+          epilogueNpcs = cast;
+          player.x = 220;
+          player.y = 540;
+          player.checkpointX = 220;
+          player.checkpointY = 540;
+        } else {
+          // Generación estructurada y artesanal de cada sueño extenso
+          const W = realm.width;
+          const seed = REALMS_ORDER.indexOf(realmId) * 37 + 11;
+          platforms.push({ x: 0, y: 620, w: 680, h: 140, type: 'solid' });
+
+          // Techo continuo para secciones de Inversión Astral
+          platforms.push({ x: 500, y: 90, w: W - 1100, h: 28, type: 'solid' });
+
+          let curX = 720;
+          let idx = 0;
+          const savedMems = gameState.collectedMemories[realmId] || [];
+
+          while (curX < W - 950) {
+            const stepW = 190 + ((seed + idx * 29) % 140);
+            const platY = 420 + (((seed + idx * 53) % 5) - 2) * 48;
+            const isSpectral = realmId === 'echo' && idx % 3 === 1;
+            const isMoving = idx % 4 === 2;
+
+            platforms.push({
+              x: curX,
+              y: platY,
+              w: stepW,
+              h: 22,
+              type: isSpectral ? 'spectral' : 'solid',
+              moving: isMoving,
+              baseX: curX,
+              range: isMoving ? 75 : 0,
+              phase: idx * 0.9
+            });
+
+            // Faroles de control intermedios
+            if (idx === 3 || idx === 7) {
+              checkpoints.push({ x: curX + stepW * 0.5, y: platY - 46, active: false });
+            }
+
+            // Fragmentos de memoria (4 por mundo)
+            if ([1, 3, 5, 8].includes(idx)) {
+              const memIdx = [1, 3, 5, 8].indexOf(idx);
+              if (!savedMems.includes(memIdx)) {
+                memories.push({
+                  id: memIdx,
+                  x: curX + stepW * 0.5,
+                  y: platY - 42,
+                  collected: false
+                });
+              }
+            }
+
+            // Orbe de Alma Robable en la mitad del recorrido
+            if (idx === 4 && realm.soulRule) {
+              soulOrb = {
+                x: curX + stepW * 0.5,
+                y: platY - 62,
+                ruleId: realm.soulRule
+              };
+            }
+
+            // Trampas en el fondo del abismo
+            hazards.push({ x: curX - 60, y: 675, w: stepW + 140, h: 35 });
+
+            // Enemigos variados
+            if (idx >= 1 && idx % 2 === 1) {
+              const types = ['sentinel', 'moth', 'echo', 'mirage'];
+              const eType = types[(idx + seed) % types.length];
+              spawnEnemy(eType, curX + stepW * 0.5, platY - 40, curX + 16, curX + stepW - 16);
+            }
+
+            curX += stepW + 115 + ((seed + idx * 17) % 65);
+            idx++;
+          }
+
+          // Arena del Guardián Final del Sueño
+          const arenaX = W - 880;
+          platforms.push({ x: arenaX, y: 610, w: 880, h: 140, type: 'solid' });
+          platforms.push({ x: arenaX + 140, y: 475, w: 180, h: 20, type: 'solid' });
+          platforms.push({ x: arenaX + 540, y: 475, w: 180, h: 20, type: 'solid' });
+          platforms.push({ x: arenaX + 340, y: 365, w: 200, h: 20, type: 'solid' });
+
+          // Portal de regreso al Nexo (se activa al purificar al Jefe)
+          portals.push({
+            x: W - 120,
+            y: 532,
+            targetRealm: 'nexus',
+            title: 'Volver al Nexo',
+            accent: '#6fb99f',
+            requiresBossClear: true
+          });
+
+          if (!gameState.defeatedBosses.includes(realmId) || gameState.ngPlus > 0) {
+            spawnBoss(arenaX + 640, 515, realm.bossName, realmId);
+          }
+
+          player.x = 140;
+          player.y = 540;
+          player.checkpointX = 140;
+          player.checkpointY = 540;
+        }
+
+        updateHud();
+        saveGame();
+      }
+
+      function spawnEnemy(type, x, y, minX, maxX) {
+        const mult = (gameState.difficulty === 'nightmare' ? 1.35 : (gameState.difficulty === 'dreamer' ? 0.8 : 1)) * (1 + gameState.ngPlus * 0.35);
+        const baseHp = BESTIARY_DATA[type].hp;
+        enemies.push({
+          type,
+          x, y,
+          baseY: y,
+          w: 30,
+          h: 34,
+          vx: 75 * mult,
+          vy: 0,
+          minX,
+          maxX,
+          hp: Math.round(baseHp * mult),
+          maxHp: Math.round(baseHp * mult),
+          shootTimer: 1.8 + Math.random() * 1.4,
+          phase: Math.random() * 6.28
+        });
+      }
+
+      function spawnBoss(x, y, name, realmId) {
+        const mult = (gameState.difficulty === 'nightmare' ? 1.4 : (gameState.difficulty === 'dreamer' ? 0.8 : 1)) * (1 + gameState.ngPlus * 0.45);
+        const idx = Math.max(1, REALMS_ORDER.indexOf(realmId));
+        const maxHp = Math.round((280 + idx * 85) * mult);
+        boss = {
+          name,
+          realmId,
+          x, y,
+          w: 64,
+          h: 78,
+          vx: -110 * mult,
+          hp: maxHp,
+          maxHp,
+          attackTimer: 1.8,
+          pattern: 0,
+          minX: x - 520,
+          maxX: x + 120
+        };
+      }
+
+      // --- DIÁLOGOS ---
+      let dialogueQueue = [];
+      let dialogueIdx = 0;
+      let dialogueCharIdx = 0;
+      let dialogueSpeakerName = '';
+      let dialogueMoodText = '';
+      let dialogueColor = '#e2a04f';
+      let dialogueHat = 'hood';
+      let onDialogueComplete = null;
+
+      function startDialogue(speaker, mood, color, hat, lines, callback = null) {
+        dialogueSpeakerName = speaker;
+        dialogueMoodText = mood;
+        dialogueColor = color;
+        dialogueHat = hat;
+        dialogueQueue = lines;
+        dialogueIdx = 0;
+        dialogueCharIdx = 0;
+        onDialogueComplete = callback;
+
+        document.getElementById('dialogueSpeaker').textContent = speaker;
+        document.getElementById('dialogueMood').textContent = mood;
+        document.getElementById('dialogueText').textContent = '';
+        document.getElementById('dialogueBox').classList.remove('hidden');
+        drawPortrait(color, hat);
+      }
+
+      function advanceDialogue() {
+        const fullLine = dialogueQueue[dialogueIdx] || '';
+        if (dialogueCharIdx < fullLine.length) {
+          dialogueCharIdx = fullLine.length;
+          document.getElementById('dialogueText').textContent = fullLine;
+          return;
+        }
+        dialogueIdx++;
+        if (dialogueIdx >= dialogueQueue.length) {
+          document.getElementById('dialogueBox').classList.add('hidden');
+          if (onDialogueComplete) onDialogueComplete();
+        } else {
+          dialogueCharIdx = 0;
+          document.getElementById('dialogueText').textContent = '';
+        }
+      }
+
+      function drawPortrait(color, hat) {
+        const pCanvas = document.getElementById('portraitCanvas');
+        const pCtx = pCanvas.getContext('2d');
+        pCtx.clearRect(0, 0, 64, 64);
+        pCtx.fillStyle = '#141722';
+        pCtx.fillRect(0, 0, 64, 64);
+
+        // Cuerpo y manto
+        pCtx.fillStyle = color;
+        pCtx.beginPath();
+        pCtx.moveTo(14, 64);
+        pCtx.quadraticCurveTo(32, 26, 50, 64);
+        pCtx.fill();
+
+        // Cabeza
+        pCtx.fillStyle = '#f3ede2';
+        pCtx.beginPath();
+        pCtx.arc(32, 28, 12, 0, Math.PI * 2);
+        pCtx.fill();
+
+        // Ojos
+        pCtx.fillStyle = '#0f1016';
+        pCtx.beginPath();
+        pCtx.arc(28, 28, 2, 0, Math.PI * 2);
+        pCtx.arc(36, 28, 2, 0, Math.PI * 2);
+        pCtx.fill();
+
+        // Detalle de sombrero/corona
+        pCtx.fillStyle = color;
+        if (hat === 'crown') {
+          pCtx.beginPath();
+          pCtx.moveTo(21, 18);
+          pCtx.lineTo(25, 10);
+          pCtx.lineTo(32, 16);
+          pCtx.lineTo(39, 10);
+          pCtx.lineTo(43, 18);
+          pCtx.fill();
+        } else if (hat === 'wizard') {
+          pCtx.beginPath();
+          pCtx.moveTo(18, 19);
+          pCtx.lineTo(34, 4);
+          pCtx.lineTo(46, 19);
+          pCtx.fill();
+        }
+      }
+
+      function handleInteract() {
+        const realm = REALMS[gameState.realm];
+        const px = player.x + player.w / 2;
+        const py = player.y + player.h / 2;
+
+        // 1. Absorber Orbe de Alma
+        if (soulOrb && Math.hypot(px - soulOrb.x, py - soulOrb.y) < 75) {
+          const rId = soulOrb.ruleId;
+          if (!gameState.unlockedSouls.includes(rId)) {
+            gameState.unlockedSouls.push(rId);
+          }
+          if (!gameState.primarySoul) equipRule(rId, 1);
+          else if (!gameState.secondarySoul && gameState.primarySoul !== rId) equipRule(rId, 2);
+
+          audioSys.sfxSoul();
+          spawnParticles(soulOrb.x, soulOrb.y, RULES[rId].color, 28, 180);
+          showNotification(`Alma Absorbida: ${RULES[rId].name}`, RULES[rId].desc);
+          if (gameState.unlockedSouls.length === 1) {
+            showTutorial('first_soul', 'Has absorbido un Alma. Pulsa [Shift] o [F] para activar su poder físico.');
+          } else if (gameState.unlockedSouls.length === 2) {
+            showTutorial('dual_soul', '¡Ahora tienes 2 Almas! Equipa una en I (Clic) y otra en II (Clic Derecho / C) para combinarlas.');
+          }
+          soulOrb = null;
+          checkAchievements();
+          updateHud();
+          saveGame();
+          return;
+        }
+
+        // 2. Hablar con el Soñador del reino
+        if (realm.npc && Math.hypot(px - realm.npc.x, py - 560) < 90) {
+          const mems = gameState.collectedMemories[gameState.realm] || [];
+          if (realm.amulet && mems.length >= 4 && !hasAmulet(realm.amulet.id)) {
+            gameState.amulets.push(realm.amulet.id);
+            audioSys.sfxSoul();
+            checkAchievements();
+            saveGame();
+            startDialogue(realm.npc.name, 'Agradecido', realm.npc.color, realm.npc.hat, [
+              '¡Has recuperado los cuatro fragmentos de mi memoria perdida!',
+              `Acepta este regalo: ${realm.amulet.name} (${realm.amulet.desc}).`
+            ]);
+            return;
+          }
+          const lines = realm.npc.talked ? realm.npc.repeatLines : realm.npc.lines;
+          realm.npc.talked = true;
+          startDialogue(realm.npc.name, realm.npc.mood, realm.npc.color, realm.npc.hat, lines);
+          return;
+        }
+
+        // 3. Personajes del Epílogo
+        if (gameState.realm === 'epilogue') {
+          for (const ep of epilogueNpcs) {
+            if (Math.hypot(px - ep.x, py - 500) < 85) {
+              startDialogue(ep.name, 'Libre', ep.color, ep.hat, [
+                'Gracias a ti, Nyx, la pesadilla se ha desvanecido como bruma al amanecer.',
+                'Descansa ahora, ladrón de sueños. Tu obra está completa.'
+              ], () => {
+                openEndingModal();
+              });
+              return;
+            }
+          }
+        }
+
+        // 4. Entrar en Portales
+        for (const p of portals) {
+          if (Math.hypot(px - p.x, py - p.y) < 78) {
+            if (p.requiresBossClear && boss && boss.hp > 0) {
+              audioSys.sfxError();
+              showNotification('Salida Sellada', `Debes purificar primero a ${boss.name}.`);
+              return;
+            }
+            audioSys.sfxSoul();
+            loadRealm(p.targetRealm);
+            return;
+          }
+        }
+      }
+
+      // --- ACTUALIZACIÓN FÍSICA ---
+      function damagePlayer(amount) {
+        if (player.invulnTimer > 0) return;
+        let finalDmg = amount;
+        if (gameState.difficulty === 'dreamer') finalDmg = Math.round(amount * 0.7);
+        if (gameState.difficulty === 'nightmare') finalDmg = Math.round(amount * 1.3);
+
+        player.hp = Math.max(0, player.hp - finalDmg);
+        player.invulnTimer = 0.9;
+        camera.shake = 9;
+        comboCount = 0;
+        audioSys.sfxHit();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#d96b52', 14, 150);
+        spawnFloatingText(player.x, player.y - 10, `-${finalDmg}`, '#d96b52');
+
+        if (player.hp <= 0) {
+          respawnPlayer();
+        }
+        updateHud();
+      }
+
+      function respawnPlayer() {
+        player.hp = player.maxHp;
+        player.x = player.checkpointX;
+        player.y = player.checkpointY;
+        player.vx = 0;
+        player.vy = 0;
+        player.gravityDir = 1;
+        projectiles = [];
+        showNotification('Despertar en el Farol', 'Tu esencia se ha recompuesto en el último punto de control.');
+      }
+
+      function updatePhysics(dt) {
+        // Actualizar diálogo máquina de escribir
+        if (!document.getElementById('dialogueBox').classList.contains('hidden')) {
+          const line = dialogueQueue[dialogueIdx] || '';
+          if (dialogueCharIdx < line.length) {
+            dialogueCharIdx += dt * 45;
+            const shown = Math.floor(dialogueCharIdx);
+            document.getElementById('dialogueText').textContent = line.slice(0, shown);
+            if (shown % 3 === 0) audioSys.sfxText();
+          }
+          return;
+        }
+
+        if (gameState.paused || !gameState.started) return;
+
+        // Regeneración pasiva por amuleto de Lira
+        if (hasAmulet('echo_amulet') && player.hp < player.maxHp) {
+          player.regenTimer += dt;
+          if (player.regenTimer >= 2.0) {
+            player.regenTimer = 0;
+            player.hp = Math.min(player.maxHp, player.hp + 1);
+            updateHud();
+          }
+        }
+
+        // Temporizadores
+        if (player.invulnTimer > 0) player.invulnTimer -= dt;
+        if (player.shootCooldown > 0) player.shootCooldown -= dt;
+        if (player.powerCooldown > 0) player.powerCooldown -= dt;
+        if (player.isCharging) player.chargeTime = Math.min(1.0, player.chargeTime + dt);
+        if (player.powerActive) {
+          player.powerTimer -= dt;
+          if (player.powerTimer <= 0) player.powerActive = false;
+        }
+        if (comboTimer > 0) {
+          comboTimer -= dt;
+          if (comboTimer <= 0) comboCount = 0;
+        }
+
+        // Plataformas móviles
+        const nowSec = performance.now() * 0.001;
+        for (const plat of platforms) {
+          if (plat.moving) {
+            const prevX = plat.x;
+            plat.x = plat.baseX + Math.sin(nowSec * 1.4 + plat.phase) * plat.range;
+            plat.dx = plat.x - prevX;
+          } else {
+            plat.dx = 0;
+          }
+        }
+
+        // Movimiento horizontal de Nyx
+        const moveLeft = keys['a'] || keys['arrowleft'];
+        const moveRight = keys['d'] || keys['arrowright'];
+        const accel = 2200;
+        const maxSpeed = 310;
+
+        if (moveLeft) {
+          player.vx = Math.max(-maxSpeed, player.vx - accel * dt);
+          player.facing = -1;
+        } else if (moveRight) {
+          player.vx = Math.min(maxSpeed, player.vx + accel * dt);
+          player.facing = 1;
+        } else {
+          player.vx *= Math.pow(0.001, dt);
+          if (Math.abs(player.vx) < 8) player.vx = 0;
+        }
+
+        // Coyote time & Jump Buffer
+        if (player.onGround) {
+          player.coyoteTimer = 0.12;
+          player.jumpsLeft = 2;
+        } else {
+          player.coyoteTimer -= dt;
+        }
+
+        if (player.jumpBuffer > 0) {
+          player.jumpBuffer -= dt;
+          if (player.coyoteTimer > 0) {
+            player.vy = -510 * player.gravityDir;
+            player.onGround = false;
+            player.coyoteTimer = 0;
+            player.jumpBuffer = 0;
+            player.jumpsLeft = 1;
+            player.squashX = 0.78;
+            player.squashY = 1.24;
+            audioSys.sfxJump(false);
+            spawnParticles(player.x + player.w / 2, player.y + (player.gravityDir === 1 ? player.h : 0), '#e2a04f', 7, 90);
+          } else if (player.jumpsLeft > 0) {
+            player.vy = -465 * player.gravityDir;
+            player.jumpsLeft--;
+            player.jumpBuffer = 0;
+            player.squashX = 0.8;
+            player.squashY = 1.22;
+            audioSys.sfxJump(true);
+            spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#6fb99f', 10, 110);
+          }
+        }
+
+        // Gravedad y Vuelo Etéreo (Planear)
+        let grav = 1320 * player.gravityDir;
+        const holdingJump = keys[' '] || keys['w'] || keys['arrowup'];
+        if (isRuleEquipped('flight') && holdingJump && player.vy * player.gravityDir > 0) {
+          grav *= 0.14;
+          player.vy = Math.min(Math.abs(player.vy), 95) * player.gravityDir;
+          if (Math.random() < 0.35) {
+            spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#e2a04f', 1, 40);
+          }
+        }
+
+        player.vy += grav * dt;
+        player.vy = Math.max(-780, Math.min(780, player.vy));
+
+        // Colisión horizontal AABB
+        player.x += player.vx * dt;
+        const realmW = REALMS[gameState.realm].width;
+        player.x = Math.max(20, Math.min(realmW - player.w - 20, player.x));
+
+        const calmActive = isRuleEquipped('calm') && player.powerActive;
+        for (const p of platforms) {
+          if (p.type === 'spectral' && !calmActive) continue;
+          if (aabb(player, p)) {
+            if (player.vx > 0) player.x = p.x - player.w;
+            else if (player.vx < 0) player.x = p.x + p.w;
+            player.vx = 0;
+          }
+        }
+
+        // Colisión vertical AABB
+        const wasOnGround = player.onGround;
+        player.onGround = false;
+        player.y += player.vy * dt;
+
+        for (const p of platforms) {
+          if (p.type === 'spectral' && !calmActive) continue;
+          if (aabb(player, p)) {
+            if (player.vy > 0) {
+              player.y = p.y - player.h;
+              if (player.gravityDir === 1) {
+                player.onGround = true;
+                player.x += p.dx || 0;
+              }
+            } else if (player.vy < 0) {
+              player.y = p.y + p.h;
+              if (player.gravityDir === -1) {
+                player.onGround = true;
+                player.x += p.dx || 0;
+              }
+            }
+            player.vy = 0;
+          }
+        }
+
+        if (!wasOnGround && player.onGround) {
+          player.squashX = 1.24;
+          player.squashY = 0.78;
+        }
+        player.squashX += (1 - player.squashX) * 12 * dt;
+        player.squashY += (1 - player.squashY) * 12 * dt;
+
+        // Caída al vacío o trampas
+        if (player.y > 760 || player.y < -180) {
+          damagePlayer(25);
+          player.x = player.checkpointX;
+          player.y = player.checkpointY;
+          player.gravityDir = 1;
+        }
+        for (const hz of hazards) {
+          if (aabb(player, hz)) {
+            damagePlayer(25);
+            player.x = player.checkpointX;
+            player.y = player.checkpointY;
+            player.gravityDir = 1;
+          }
+        }
+
+        // Faroles de control
+        for (const cp of checkpoints) {
+          if (!cp.active && Math.hypot(player.x - cp.x, player.y - cp.y) < 55) {
+            cp.active = true;
+            player.checkpointX = cp.x;
+            player.checkpointY = cp.y - 10;
+            audioSys.playTone(620, 0.2, 'sine', 0.14, 880);
+            spawnParticles(cp.x, cp.y, '#6fb99f', 16, 120);
+            showNotification('Farol Encendido', 'Punto de control guardado.');
+          }
+        }
+
+        // Recuerdos
+        for (const m of memories) {
+          if (!m.collected && Math.hypot(player.x + 14 - m.x, player.y + 20 - m.y) < 42) {
+            m.collected = true;
+            if (!gameState.collectedMemories[gameState.realm]) {
+              gameState.collectedMemories[gameState.realm] = [];
+            }
+            gameState.collectedMemories[gameState.realm].push(m.id);
+            audioSys.sfxSoul();
+            spawnParticles(m.x, m.y, '#e2a04f', 20, 140);
+            gainXpAndEssence(25, 30, m.x, m.y);
+            const total = gameState.collectedMemories[gameState.realm].length;
+            showNotification(`Recuerdo Recuperado (${total}/4)`, total === 4 ? 'Habla con el soñador al inicio del mundo para recibir tu amuleto.' : 'Fragmento de memoria guardado.');
+          }
+        }
+
+        // Factor de ralentización temporal
+        const timeScale = (isRuleEquipped('chrono') && player.powerActive) ? 0.35 : 1.0;
+
+        // Enemigos
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const en = enemies[i];
+          if (Math.abs(en.x - player.x) < 620 && !gameState.discoveredEnemies.includes(en.type)) {
+            gameState.discoveredEnemies.push(en.type);
+            saveGame();
+          }
+
+          if (en.type === 'sentinel') {
+            en.x += en.vx * dt * timeScale;
+            if (en.x < en.minX || en.x > en.maxX) en.vx *= -1;
+          } else if (en.type === 'moth') {
+            en.phase += dt * 3.2 * timeScale;
+            en.x += en.vx * dt * timeScale;
+            en.y = en.baseY + Math.sin(en.phase) * 34;
+            if (en.x < en.minX || en.x > en.maxX) en.vx *= -1;
+          } else if (en.type === 'echo') {
+            const pacified = isRuleEquipped('calm') && player.powerActive;
+            if (!pacified && Math.abs(player.x - en.x) < 280) {
+              const dir = Math.sign(player.x - en.x);
+              const speedMult = Math.abs(player.vx) > 150 ? 2.1 : 1.0;
+              en.x += dir * 95 * speedMult * dt * timeScale;
+            }
+          } else if (en.type === 'mirage') {
+            en.shootTimer -= dt * timeScale;
+            if (en.shootTimer <= 0 && Math.abs(player.x - en.x) < 520) {
+              en.shootTimer = 2.4;
+              const dir = Math.sign(player.x - en.x) || -1;
+              projectiles.push({
+                x: en.x + 15,
+                y: en.y + 16,
+                vx: dir * 290,
+                vy: 0,
+                radius: 7,
+                fromPlayer: false,
+                dmg: 14,
+                life: 2.2
+              });
+            }
+          }
+
+          if (aabb(player, en)) {
+            // Salto encima del enemigo
+            if (player.vy * player.gravityDir > 80 && (player.y + player.h - 12) < en.y + 14) {
+              player.vy = -420 * player.gravityDir;
+              damageEnemy(en, i, 24, false);
+            } else {
+              damagePlayer(15);
+            }
+          }
+        }
+
+        // Jefe Final
+        if (boss && boss.hp > 0) {
+          boss.x += boss.vx * dt * timeScale;
+          if (boss.x < boss.minX || boss.x > boss.maxX) boss.vx *= -1;
+          boss.attackTimer -= dt * timeScale;
+          if (boss.attackTimer <= 0) {
+            boss.attackTimer = 1.65;
+            boss.pattern = (boss.pattern + 1) % 3;
+            const angToPlayer = Math.atan2((player.y + 20) - (boss.y + 36), (player.x + 14) - (boss.x + 32));
+            const count = boss.pattern === 0 ? 3 : 1;
+            for (let k = 0; k < count; k++) {
+              const spread = (k - (count - 1) / 2) * 0.24;
+              projectiles.push({
+                x: boss.x + 32,
+                y: boss.y + 36,
+                vx: Math.cos(angToPlayer + spread) * 340,
+                vy: Math.sin(angToPlayer + spread) * 340,
+                radius: 9,
+                fromPlayer: false,
+                dmg: 18,
+                life: 2.8
+              });
+            }
+          }
+          if (aabb(player, boss)) {
+            damagePlayer(20);
+          }
+        }
+
+        // Proyectiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const pr = projectiles[i];
+          if (!pr) continue;
+          const mult = pr.fromPlayer ? 1 : timeScale;
+          pr.x += pr.vx * dt * mult;
+          pr.y += pr.vy * dt * mult;
+          pr.life -= dt;
+
+          if (pr.life <= 0) {
+            projectiles.splice(i, 1);
+            continue;
+          }
+
+          if (pr.fromPlayer) {
+            // Onda cargada disipa proyectiles rivales
+            if (pr.charged) {
+              for (let j = projectiles.length - 1; j >= 0; j--) {
+                const other = projectiles[j];
+                if (other && !other.fromPlayer && Math.hypot(pr.x - other.x, pr.y - other.y) < pr.radius + other.radius + 6) {
+                  spawnParticles(other.x, other.y, '#d96b52', 6, 80);
+                  projectiles.splice(j, 1);
+                  if (j < i) i--;
+                }
+              }
+            }
+
+            let hitSomething = false;
+            for (let eIdx = enemies.length - 1; eIdx >= 0; eIdx--) {
+              const en = enemies[eIdx];
+              if (pr.x > en.x && pr.x < en.x + en.w && pr.y > en.y && pr.y < en.y + en.h) {
+                damageEnemy(en, eIdx, pr.dmg, pr.isCrit);
+                pr.pierce--;
+                hitSomething = true;
+                break;
+              }
+            }
+
+            if (!hitSomething && boss && boss.hp > 0) {
+              if (pr.x > boss.x && pr.x < boss.x + boss.w && pr.y > boss.y && pr.y < boss.y + boss.h) {
+                damageBoss(pr.dmg, pr.isCrit);
+                pr.pierce--;
+              }
+            }
+
+            if (pr.pierce <= 0) {
+              projectiles.splice(i, 1);
+            }
+          } else {
+            if (pr.x > player.x && pr.x < player.x + player.w && pr.y > player.y && pr.y < player.y + player.h) {
+              projectiles.splice(i, 1);
+              damagePlayer(pr.dmg);
+              break;
+            }
+          }
+        }
+
+        // Partículas y textos flotantes
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        // Física de la bufanda de Nyx
+        let leadX = player.x + player.w / 2 - player.facing * 6;
+        let leadY = player.y + 18;
+        for (let i = 0; i < player.scarf.length; i++) {
+          const node = player.scarf[i];
+          node.x += (leadX - player.facing * 7 - node.x) * Math.min(1, 18 * dt);
+          node.y += (leadY + Math.sin(nowSec * 8 + i) * 2 - node.y) * Math.min(1, 18 * dt);
+          leadX = node.x;
+          leadY = node.y;
+        }
+
+        // Cámara suave
+        const targetCamX = player.x + player.w / 2 - canvas.clientWidth * 0.42;
+        const maxCamX = Math.max(0, realmW - canvas.clientWidth);
+        camera.x += (Math.max(0, Math.min(maxCamX, targetCamX)) - camera.x) * Math.min(1, 8 * dt);
+        if (camera.shake > 0) camera.shake = Math.max(0, camera.shake - 28 * dt);
+
+        updateBossHud();
+      }
+
+      function damageEnemy(en, index, dmg, isCrit) {
+        en.hp -= dmg;
+        audioSys.sfxHit();
+        spawnParticles(en.x + 15, en.y + 16, isCrit ? '#e2a04f' : '#f3ede2', 8, 110);
+        spawnFloatingText(en.x, en.y - 8, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#e2a04f' : '#f3ede2');
+
+        if (en.hp <= 0) {
+          enemies.splice(index, 1);
+          gameState.kills++;
+          comboCount++;
+          comboTimer = 4.0;
+          spawnParticles(en.x + 15, en.y + 16, '#6fb99f', 16, 150);
+          gainXpAndEssence(22, 18, en.x, en.y);
+          checkAchievements();
+        }
+      }
+
+      function damageBoss(dmg, isCrit) {
+        if (!boss) return;
+        boss.hp = Math.max(0, boss.hp - dmg);
+        audioSys.sfxHit();
+        spawnParticles(boss.x + 32, boss.y + 38, isCrit ? '#e2a04f' : '#d96b52', 10, 140);
+        spawnFloatingText(boss.x + 20, boss.y - 10, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#e2a04f' : '#f3ede2');
+
+        if (boss.hp <= 0) {
+          const defeatedRealm = boss.realmId;
+          const bName = boss.name;
+          spawnParticles(boss.x + 32, boss.y + 38, '#e2a04f', 42, 230);
+          audioSys.sfxSoul();
+          gainXpAndEssence(120, 110, boss.x, boss.y);
+
+          if (gameState.bossRush) {
+            boss = null;
+            gameState.bossRushIndex++;
+            if (gameState.bossRushIndex >= 7) {
+              const totalSec = ((performance.now() - gameState.bossRushStartTime) / 1000).toFixed(1);
+              gameState.bossRush = false;
+              showNotification('¡Prueba de Pesadilla Superada!', `Tiempo total: ${totalSec}s`);
+              loadRealm('nexus', false);
+            } else {
+              setTimeout(() => loadRealm('icarus', true), 1200);
+            }
+            return;
+          }
+
+          if (!gameState.defeatedBosses.includes(defeatedRealm)) {
+            gameState.defeatedBosses.push(defeatedRealm);
+          }
+          boss = null;
+          checkAchievements();
+          saveGame();
+
+          if (defeatedRealm === 'abyss') {
+            showNotification('¡El Arquitecto Ha Sido Purificado!', 'Viajando al Nexo Iluminado...');
+            setTimeout(() => loadRealm('epilogue'), 1800);
+          } else {
+            showNotification(`${bName} Purificado`, 'El portal hacia el siguiente sueño ha roto su sello.');
+          }
+        }
+      }
+
+      function aabb(a, b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      }
+
+      // --- RENDERIZADO ---
+      function render() {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        const realm = REALMS[gameState.realm];
+
+        // Fondo atmosférico degradado
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, realm.bgTop);
+        grad.addColorStop(1, realm.bgBot);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Paralaje arquitectónico y estelar
+        ctx.save();
+        for (let i = 0; i < 36; i++) {
+          const sx = ((i * 211 - camera.x * 0.15) % (w + 100) + (w + 100)) % (w + 100) - 50;
+          const sy = (i * 97) % (h * 0.72);
+          ctx.fillStyle = i % 3 === 0 ? realm.accent : 'rgba(243,237,226,0.28)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, (i % 2) + 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Siluetas lejanas
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        for (let i = 0; i < 14; i++) {
+          const px = ((i * 340 - camera.x * 0.3) % (w + 400) + (w + 400)) % (w + 400) - 200;
+          const ph = 180 + (i % 4) * 65;
+          ctx.fillRect(px, h - ph, 75, ph);
+        }
+        ctx.restore();
+
+        // Cámara con vibración
+        ctx.save();
+        const shakeX = camera.shake ? (Math.random() - 0.5) * camera.shake : 0;
+        const shakeY = camera.shake ? (Math.random() - 0.5) * camera.shake : 0;
+        const scaleY = h / 720;
+        ctx.scale(scaleY, scaleY);
+        ctx.translate(-camera.x + shakeX, shakeY);
+
+        const viewLeft = camera.x - 150;
+        const viewRight = camera.x + w / scaleY + 150;
+        const calmActive = isRuleEquipped('calm') && player.powerActive;
+
+        // Plataformas
+        for (const p of platforms) {
+          if (p.x + p.w < viewLeft || p.x > viewRight) continue;
+          if (p.type === 'spectral') {
+            ctx.fillStyle = calmActive ? 'rgba(111, 185, 159, 0.45)' : 'rgba(111, 185, 159, 0.1)';
+            ctx.strokeStyle = calmActive ? '#6fb99f' : 'rgba(111, 185, 159, 0.25)';
+            ctx.setLineDash([6, 4]);
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.strokeRect(p.x, p.y, p.w, p.h);
+            ctx.setLineDash([]);
+          } else {
+            ctx.fillStyle = '#151824';
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.fillStyle = realm.accent;
+            ctx.fillRect(p.x, p.y, p.w, 3);
+          }
+        }
+
+        // Trampas
+        ctx.fillStyle = '#d96b52';
+        for (const hz of hazards) {
+          if (hz.x + hz.w < viewLeft || hz.x > viewRight) continue;
+          for (let sx = hz.x; sx < hz.x + hz.w; sx += 18) {
+            ctx.beginPath();
+            ctx.moveTo(sx, hz.y + hz.h);
+            ctx.lineTo(sx + 9, hz.y);
+            ctx.lineTo(sx + 18, hz.y + hz.h);
+            ctx.fill();
+          }
+        }
+
+        // Faroles de control
+        for (const cp of checkpoints) {
+          ctx.strokeStyle = '#8fa3c4';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(cp.x, cp.y + 46);
+          ctx.lineTo(cp.x, cp.y);
+          ctx.stroke();
+
+          ctx.fillStyle = cp.active ? '#6fb99f' : 'rgba(243,237,226,0.25)';
+          ctx.beginPath();
+          ctx.arc(cp.x, cp.y, 8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Fragmentos de memoria
+        const tSec = performance.now() * 0.003;
+        for (const m of memories) {
+          if (m.collected) continue;
+          const bob = Math.sin(tSec + m.id) * 5;
+          ctx.fillStyle = '#e2a04f';
+          ctx.beginPath();
+          ctx.moveTo(m.x, m.y - 11 + bob);
+          ctx.lineTo(m.x + 9, m.y + bob);
+          ctx.lineTo(m.x, m.y + 11 + bob);
+          ctx.lineTo(m.x - 9, m.y + bob);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Orbe de Alma Robable
+        if (soulOrb) {
+          const rInfo = RULES[soulOrb.ruleId];
+          const bob = Math.sin(tSec * 1.2) * 7;
+          ctx.strokeStyle = rInfo.color;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(soulOrb.x, soulOrb.y + bob, 22 + Math.sin(tSec * 2) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = rInfo.color;
+          ctx.beginPath();
+          ctx.arc(soulOrb.x, soulOrb.y + bob, 11, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (Math.hypot(player.x - soulOrb.x, player.y - soulOrb.y) < 120) {
+            ctx.fillStyle = '#f3ede2';
+            ctx.font = 'bold 13px "Space Grotesk"';
+            ctx.textAlign = 'center';
+            ctx.fillText(`[E] Absorber ${rInfo.name}`, soulOrb.x, soulOrb.y - 34 + bob);
+          }
+        }
+
+        // Portales
+        for (const pt of portals) {
+          if (pt.x < viewLeft - 120 || pt.x > viewRight + 120) continue;
+          const lockReason = pt.targetRealm !== 'nexus' ? getRealmLockReason(pt.targetRealm) : null;
+          const isCleared = gameState.defeatedBosses.includes(pt.targetRealm);
+
+          // Arco arquitectónico
+          ctx.strokeStyle = lockReason ? 'rgba(217, 107, 82, 0.5)' : pt.accent;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y + 20, 34, Math.PI, 0);
+          ctx.lineTo(pt.x + 34, pt.y + 78);
+          ctx.moveTo(pt.x - 34, pt.y + 20);
+          ctx.lineTo(pt.x - 34, pt.y + 78);
+          ctx.stroke();
+
+          // Interior del portal
+          ctx.fillStyle = lockReason ? 'rgba(217, 107, 82, 0.14)' : `${pt.accent}33`;
+          ctx.fillRect(pt.x - 30, pt.y + 20, 60, 58);
+
+          if (lockReason) {
+            // Runa de sello cruzada
+            ctx.strokeStyle = '#d96b52';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(pt.x - 14, pt.y + 34);
+            ctx.lineTo(pt.x + 14, pt.y + 62);
+            ctx.moveTo(pt.x + 14, pt.y + 34);
+            ctx.lineTo(pt.x - 14, pt.y + 62);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = '#f3ede2';
+          ctx.font = '600 13px "Cormorant Garamond"';
+          ctx.textAlign = 'center';
+          ctx.fillText(pt.title, pt.x, pt.y - 26);
+
+          if (isCleared) {
+            ctx.fillStyle = '#6fb99f';
+            ctx.font = 'bold 10px "Space Grotesk"';
+            ctx.fillText('PURIFICADO', pt.x, pt.y - 12);
+          }
+
+          if (Math.hypot(player.x - pt.x, player.y - pt.y) < 95) {
+            ctx.fillStyle = lockReason ? '#d96b52' : '#e2a04f';
+            ctx.font = 'bold 12px "Space Grotesk"';
+            ctx.fillText(lockReason ? 'Portal Sellado' : '[E] Cruzar Umbral', pt.x, pt.y + 96);
+          }
+        }
+
+        // Personajes / Soñadores
+        if (realm.npc) {
+          drawCharacter(realm.npc.x, 562, realm.npc.color, realm.npc.hat, realm.npc.name);
+        }
+        for (const ep of epilogueNpcs) {
+          drawCharacter(ep.x, 452, ep.color, ep.hat, ep.name);
+        }
+
+        // Enemigos
+        for (const en of enemies) {
+          if (en.x + en.w < viewLeft || en.x > viewRight) continue;
+          ctx.fillStyle = en.type === 'echo' ? '#6fb99f' : (en.type === 'mirage' ? '#d4a5ff' : '#d96b52');
+          ctx.beginPath();
+          ctx.roundRect(en.x, en.y, en.w, en.h, 8);
+          ctx.fill();
+
+          // Ojos del enemigo
+          ctx.fillStyle = '#0f1016';
+          ctx.fillRect(en.x + 6, en.y + 10, 5, 5);
+          ctx.fillRect(en.x + 19, en.y + 10, 5, 5);
+
+          // Barra de vida pequeña
+          ctx.fillStyle = 'rgba(0,0,0,0.5)';
+          ctx.fillRect(en.x, en.y - 8, en.w, 4);
+          ctx.fillStyle = '#e2a04f';
+          ctx.fillRect(en.x, en.y - 8, en.w * (en.hp / en.maxHp), 4);
+        }
+
+        // Jefe Final
+        if (boss && boss.hp > 0) {
+          ctx.fillStyle = '#2a121d';
+          ctx.strokeStyle = '#d96b52';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(boss.x, boss.y, boss.w, boss.h, 16);
+          ctx.fill();
+          ctx.stroke();
+
+          // Corona del Jefe
+          ctx.fillStyle = '#e2a04f';
+          ctx.beginPath();
+          ctx.moveTo(boss.x + 12, boss.y);
+          ctx.lineTo(boss.x + 22, boss.y - 16);
+          ctx.lineTo(boss.x + 32, boss.y - 4);
+          ctx.lineTo(boss.x + 42, boss.y - 16);
+          ctx.lineTo(boss.x + 52, boss.y);
+          ctx.fill();
+
+          // Ojos luminosos
+          ctx.fillStyle = '#f3ede2';
+          ctx.beginPath();
+          ctx.arc(boss.x + 22, boss.y + 28, 5, 0, Math.PI * 2);
+          ctx.arc(boss.x + 42, boss.y + 28, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Proyectiles
+        for (const pr of projectiles) {
+          ctx.fillStyle = pr.fromPlayer ? (pr.charged ? '#6fb99f' : '#e2a04f') : '#d96b52';
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Dibujar a Nyx (Protagonista)
+        drawNyx();
+
+        // Partículas y textos flotantes
+        for (const pt of particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (const ft of floatingTexts) {
+          ctx.globalAlpha = Math.max(0, ft.life);
+          ctx.fillStyle = ft.color;
+          ctx.font = 'bold 13px "Space Grotesk"';
+          ctx.textAlign = 'center';
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+
+        // Minimapa táctico inferior izquierdo (encima de controles móviles en táctil)
+        renderMinimap(w, h);
+      }
+
+      function drawCharacter(x, y, color, hat, name) {
+        const bob = Math.sin(performance.now() * 0.003 + x) * 2;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x - 16, y + 58);
+        ctx.quadraticCurveTo(x, y + 12 + bob, x + 16, y + 58);
+        ctx.fill();
+
+        ctx.fillStyle = '#f3ede2';
+        ctx.beginPath();
+        ctx.arc(x, y + 12 + bob, 11, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f1016';
+        const look = Math.sign(player.x - x) * 2;
+        ctx.beginPath();
+        ctx.arc(x - 3 + look, y + 12 + bob, 1.8, 0, Math.PI * 2);
+        ctx.arc(x + 4 + look, y + 12 + bob, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (Math.hypot(player.x - x, player.y - y) < 110) {
+          ctx.fillStyle = color;
+          ctx.font = 'bold 12px "Space Grotesk"';
+          ctx.textAlign = 'center';
+          ctx.fillText(`[E] ${name}`, x, y - 14);
+        }
+      }
+
+      function drawNyx() {
+        const outfit = OUTFITS.find(o => o.id === gameState.equippedOutfit) || OUTFITS[0];
+        if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 18) % 2 === 0) return;
+
+        // Bufanda articulada
+        ctx.strokeStyle = outfit.scarf;
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(player.x + player.w / 2, player.y + 18);
+        for (const node of player.scarf) {
+          ctx.lineTo(node.x, node.y);
+        }
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
+        ctx.scale(player.facing * player.squashX, player.gravityDir * player.squashY);
+
+        // Túnica
+        ctx.fillStyle = outfit.cloak;
+        ctx.beginPath();
+        ctx.moveTo(-12, 21);
+        ctx.quadraticCurveTo(0, -14, 12, 21);
+        ctx.fill();
+
+        // Capucha / Cabeza
+        ctx.fillStyle = '#f3ede2';
+        ctx.beginPath();
+        ctx.arc(0, -8, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ojos luminosos
+        ctx.fillStyle = gameState.primarySoul ? RULES[gameState.primarySoul].color : '#e2a04f';
+        ctx.beginPath();
+        ctx.arc(3, -8, 2.3, 0, Math.PI * 2);
+        ctx.arc(8, -8, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Aura de carga de disparo
+        if (player.isCharging && player.chargeTime > 0.15) {
+          ctx.strokeStyle = player.chargeTime >= 0.45 ? '#6fb99f' : '#e2a04f';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(14, 0, 6 + player.chargeTime * 10, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function renderMinimap(w, h) {
+        if (!gameState.started || gameState.realm === 'epilogue') return;
+        const mw = 150;
+        const mh = 26;
+        const mx = w - mw - 14;
+        const my = 86;
+        const realmW = REALMS[gameState.realm].width;
+
+        ctx.fillStyle = 'rgba(15, 16, 22, 0.72)';
+        ctx.strokeStyle = 'rgba(243, 237, 226, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(mx, my, mw, mh, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Jugador en minimapa
+        const px = mx + (player.x / realmW) * mw;
+        ctx.fillStyle = '#e2a04f';
+        ctx.beginPath();
+        ctx.arc(px, my + mh / 2, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Orbe de alma
+        if (soulOrb) {
+          const sx = mx + (soulOrb.x / realmW) * mw;
+          ctx.fillStyle = RULES[soulOrb.ruleId].color;
+          ctx.fillRect(sx - 2, my + 6, 4, 14);
+        }
+
+        // Jefe
+        if (boss && boss.hp > 0) {
+          const bx = mx + (boss.x / realmW) * mw;
+          ctx.fillStyle = '#d96b52';
+          ctx.beginPath();
+          ctx.arc(bx, my + mh / 2, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // --- ACTUALIZACIÓN DE INTERFAZ Y MODALES ---
+      function updateHud() {
+        document.getElementById('hudLevelBadge').textContent = `NV. ${gameState.level}${gameState.ngPlus ? ` +${gameState.ngPlus}` : ''}`;
+        document.getElementById('hudRealmTitle').textContent = REALMS[gameState.realm].title;
+        document.getElementById('hudEssence').textContent = gameState.essence;
+        document.getElementById('hudPotions').textContent = gameState.potions;
+
+        const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
+        document.getElementById('hudHpBar').style.width = `${hpPct}%`;
+        document.getElementById('hudHpText').textContent = `${player.hp}/${player.maxHp}`;
+
+        const xpPct = Math.min(100, (gameState.xp / getNextLevelXp()) * 100);
+        document.getElementById('hudXpBar').style.width = `${xpPct}%`;
+
+        // Slots de Almas
+        const container = document.getElementById('soulSlotsContainer');
+        container.innerHTML = '';
+        if (gameState.unlockedSouls.length === 0) {
+          container.innerHTML = '<span class="text-[11px] text-[#f3ede2]/55 px-2">Sin almas absorbidas</span>';
+        } else {
+          gameState.unlockedSouls.forEach((rId, idx) => {
+            const rule = RULES[rId];
+            const isPrimary = gameState.primarySoul === rId;
+            const isSecondary = gameState.secondarySoul === rId;
+            const btn = document.createElement('button');
+            btn.className = `relative px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 transition ${
+              isPrimary ? 'border-[#e2a04f] bg-[#e2a04f]/20 text-[#e2a04f]' :
+              isSecondary ? 'border-[#6fb99f] bg-[#6fb99f]/20 text-[#6fb99f]' :
+              'border-white/15 bg-white/5 text-[#f3ede2]/75 hover:bg-white/10'
+            }`;
+            btn.title = `${rule.name}: ${rule.desc}`;
+            btn.innerHTML = `${rule.svg}<span class="hidden sm:inline">${rule.short}</span>${
+              isPrimary ? '<span class="text-[9px] px-1 rounded bg-[#e2a04f] text-black">I</span>' :
+              isSecondary ? '<span class="text-[9px] px-1 rounded bg-[#6fb99f] text-black">II</span>' : ''
+            }`;
+            btn.addEventListener('click', () => equipRule(rId, 1));
+            btn.addEventListener('contextmenu', (e) => {
+              e.preventDefault();
+              equipRule(rId, 2);
+            });
+            container.appendChild(btn);
+          });
+        }
+      }
+
+      function updateBossHud() {
+        const hud = document.getElementById('bossHud');
+        if (boss && boss.hp > 0 && Math.abs(player.x - boss.x) < 920) {
+          hud.classList.remove('hidden');
+          document.getElementById('bossName').textContent = boss.name;
+          document.getElementById('bossHpText').textContent = `${boss.hp} / ${boss.maxHp}`;
+          document.getElementById('bossHpBar').style.width = `${(boss.hp / boss.maxHp) * 100}%`;
+        } else {
+          hud.classList.add('hidden');
+        }
+      }
+
+      function toggleModal(modalId) {
+        const modals = ['mapModal', 'shopModal', 'bestiaryModal', 'achievementsModal', 'pauseModal'];
+        const target = document.getElementById(modalId);
+        const wasHidden = target.classList.contains('hidden');
+        modals.forEach(id => document.getElementById(id).classList.add('hidden'));
+        if (wasHidden) {
+          gameState.paused = true;
+          target.classList.remove('hidden');
+          if (modalId === 'mapModal') renderMapModal();
+          if (modalId === 'shopModal') renderShopModal();
+          if (modalId === 'bestiaryModal') renderBestiaryModal();
+          if (modalId === 'achievementsModal') renderAchievementsModal();
+          if (modalId === 'pauseModal') renderPauseModal();
+        } else {
+          gameState.paused = false;
+        }
+      }
+
+      function togglePauseModal() {
+        toggleModal('pauseModal');
+      }
+
+      function renderMapModal() {
+        const grid = document.getElementById('mapGrid');
+        grid.innerHTML = '';
+        REALMS_ORDER.forEach((rId) => {
+          const r = REALMS[rId];
+          const lockReason = getRealmLockReason(rId);
+          const cleared = gameState.defeatedBosses.includes(rId);
+          const memCount = (gameState.collectedMemories[rId] || []).length;
+
+          const card = document.createElement('div');
+          card.className = `p-4 rounded-2xl border transition flex flex-col justify-between gap-2 ${
+            lockReason ? 'bg-black/40 border-white/10 opacity-65' : 'bg-white/5 border-white/15 hover:border-[#e2a04f]'
+          }`;
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] uppercase tracking-widest font-bold" style="color:${r.accent}">${r.subtitle}</span>
+                ${cleared ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-[#6fb99f]/20 text-[#6fb99f] font-bold">Purificado</span>' : ''}
+              </div>
+              <h3 class="font-editorial text-xl font-bold text-[#f3ede2] mt-0.5">${r.title}</h3>
+              ${r.bossName ? `<p class="text-xs text-[#f3ede2]/70 mt-1">Guardián: <strong>${r.bossName}</strong> · Recuerdos: ${memCount}/4</p>` : '<p class="text-xs text-[#f3ede2]/70 mt-1">Santuario central y portales.</p>'}
+            </div>
+            <button class="mt-2 w-full py-2 rounded-xl text-xs font-bold ${
+              lockReason ? 'bg-white/5 text-[#d96b52] cursor-not-allowed' : 'bg-[#e2a04f] text-[#0f1016] hover:brightness-110'
+            }">${lockReason ? 'Sellado' : (gameState.realm === rId ? 'Ubicación Actual' : 'Viajar al Sueño')}</button>
+          `;
+          card.querySelector('button').addEventListener('click', () => {
+            if (lockReason) {
+              audioSys.sfxError();
+              showNotification('Portal Sellado', lockReason);
+              return;
+            }
+            toggleModal('mapModal');
+            loadRealm(rId);
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      function renderShopModal() {
+        document.getElementById('shopEssenceDisplay').textContent = gameState.essence;
+        const grid = document.getElementById('shopGrid');
+        grid.innerHTML = '';
+
+        // Destilar Elixir
+        const potionCard = document.createElement('div');
+        potionCard.className = 'p-4 rounded-2xl bg-[#6fb99f]/10 border border-[#6fb99f]/35 flex flex-col justify-between gap-2';
+        potionCard.innerHTML = `
+          <div>
+            <div class="text-xs font-bold text-[#6fb99f] uppercase tracking-wider">Consumible</div>
+            <h3 class="font-editorial text-xl font-bold text-[#f3ede2]">Elixir de Calma (${gameState.potions})</h3>
+            <p class="text-xs text-[#f3ede2]/75 mt-1">Restaura 55% de tu vitalidad máxima en combate ([H]).</p>
+          </div>
+          <button class="mt-2 w-full py-2 rounded-xl bg-[#6fb99f] text-[#0f1016] text-xs font-bold hover:brightness-110">Destilar (45 Esencia)</button>
+        `;
+        potionCard.querySelector('button').addEventListener('click', () => {
+          if (gameState.essence < 45) {
+            audioSys.sfxError();
+            showNotification('Esencia Insuficiente', 'Necesitas 45 de esencia para destilar un elixir.');
+            return;
+          }
+          gameState.essence -= 45;
+          gameState.potions++;
+          audioSys.sfxSoul();
+          updateHud();
+          renderShopModal();
+          saveGame();
+        });
+        grid.appendChild(potionCard);
+
+        // Atuendos
+        OUTFITS.forEach((out) => {
+          const owned = gameState.ownedOutfits.includes(out.id);
+          const equipped = gameState.equippedOutfit === out.id;
+          const card = document.createElement('div');
+          card.className = 'p-4 rounded-2xl bg-white/5 border border-white/15 flex flex-col justify-between gap-2';
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="w-3.5 h-3.5 rounded-full border border-white/40" style="background:${out.cloak}"></span>
+                <span class="w-3.5 h-3.5 rounded-full border border-white/40" style="background:${out.scarf}"></span>
+                <span class="text-[10px] uppercase tracking-widest text-[#e2a04f] font-bold">Atuendo</span>
+              </div>
+              <h3 class="font-editorial text-xl font-bold text-[#f3ede2] mt-1">${out.name}</h3>
+              <p class="text-xs text-[#f3ede2]/75 mt-1">${out.bonus}</p>
+            </div>
+            <button class="mt-2 w-full py-2 rounded-xl text-xs font-bold ${
+              equipped ? 'bg-[#6fb99f]/25 text-[#6fb99f] border border-[#6fb99f]/40' :
+              owned ? 'bg-white/15 text-[#f3ede2] hover:bg-white/25' :
+              'bg-[#e2a04f] text-[#0f1016] hover:brightness-110'
+            }">${equipped ? 'Equipado' : (owned ? 'Equipar' : `Tejer (${out.cost} Esencia)`)}</button>
+          `;
+          card.querySelector('button').addEventListener('click', () => {
+            if (owned) {
+              gameState.equippedOutfit = out.id;
+              audioSys.playTone(540, 0.15, 'sine', 0.14);
+            } else {
+              if (gameState.essence < out.cost) {
+                audioSys.sfxError();
+                showNotification('Esencia Insuficiente', `Necesitas ${out.cost} de esencia.`);
+                return;
+              }
+              gameState.essence -= out.cost;
+              gameState.ownedOutfits.push(out.id);
+              gameState.equippedOutfit = out.id;
+              audioSys.sfxSoul();
+            }
+            updateHud();
+            renderShopModal();
+            saveGame();
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      function renderBestiaryModal() {
+        const grid = document.getElementById('bestiaryGrid');
+        grid.innerHTML = '';
+        Object.entries(BESTIARY_DATA).forEach(([key, info]) => {
+          const seen = gameState.discoveredEnemies.includes(key) || (key === 'boss' && gameState.defeatedBosses.length > 0);
+          const card = document.createElement('div');
+          card.className = 'p-4 rounded-2xl bg-white/5 border border-white/15';
+          card.innerHTML = seen ? `
+            <div class="flex items-center justify-between">
+              <h3 class="font-editorial text-xl font-bold text-[#8fa3c4]">${info.name}</h3>
+              <span class="text-[11px] font-bold text-[#e2a04f]">Vitalidad base: ${info.hp}</span>
+            </div>
+            <p class="text-xs text-[#f3ede2]/80 mt-1.5"><strong>Comportamiento:</strong> ${info.skill}</p>
+            <p class="text-xs text-[#6fb99f] mt-1"><strong>Debilidad:</strong> ${info.weakness}</p>
+          ` : `
+            <h3 class="font-editorial text-xl font-bold text-[#f3ede2]/35">Entidad Desconocida</h3>
+            <p class="text-xs text-[#f3ede2]/40 mt-1">Explora los sueños para registrar esta manifestación.</p>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      function renderAchievementsModal() {
+        const grid = document.getElementById('achievementsGrid');
+        grid.innerHTML = '';
+        ACHIEVEMENTS.forEach((ach) => {
+          const done = gameState.achievements.includes(ach.id);
+          const row = document.createElement('div');
+          row.className = `p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
+            done ? 'bg-[#e2a04f]/15 border-[#e2a04f]/45' : 'bg-white/5 border-white/10 opacity-60'
+          }`;
+          row.innerHTML = `
+            <div>
+              <div class="font-bold text-sm ${done ? 'text-[#e2a04f]' : 'text-[#f3ede2]'}">${ach.title}</div>
+              <div class="text-xs text-[#f3ede2]/75">${ach.desc}</div>
+            </div>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-xl ${done ? 'bg-[#e2a04f] text-[#0f1016]' : 'bg-white/10 text-[#f3ede2]/50'}">${done ? 'Completado' : 'Pendiente'}</span>
+          `;
+          grid.appendChild(row);
+        });
+      }
+
+      function renderPauseModal() {
+        const list = document.getElementById('pauseAmuletsList');
+        if (gameState.amulets.length === 0) {
+          list.textContent = 'Aún no has recibido amuletos. Reúne los 4 recuerdos de un sueño y habla con su habitante.';
+        } else {
+          const names = Object.values(REALMS)
+            .filter(r => r.amulet && gameState.amulets.includes(r.amulet.id))
+            .map(r => `• ${r.amulet.name}: ${r.amulet.desc}`);
+          list.innerHTML = names.join('<br>');
+        }
+      }
+
+      function openEndingModal() {
+        gameState.paused = true;
+        document.getElementById('endingStats').innerHTML = `
+          <div class="p-2.5 rounded-xl bg-white/5 border border-white/10"><div class="text-[#e2a04f] font-bold text-base">NV. ${gameState.level}</div><div class="text-[#f3ede2]/60">Nivel Final</div></div>
+          <div class="p-2.5 rounded-xl bg-white/5 border border-white/10"><div class="text-[#6fb99f] font-bold text-base">${gameState.kills}</div><div class="text-[#f3ede2]/60">Sombras</div></div>
+          <div class="p-2.5 rounded-xl bg-white/5 border border-white/10"><div class="text-[#8fa3c4] font-bold text-base">${gameState.amulets.length}/6</div><div class="text-[#f3ede2]/60">Amuletos</div></div>
+          <div class="p-2.5 rounded-xl bg-white/5 border border-white/10"><div class="text-[#d96b52] font-bold text-base">${gameState.achievements.length}/7</div><div class="text-[#f3ede2]/60">Hazañas</div></div>
+        `;
+        document.getElementById('endingModal').classList.remove('hidden');
+      }
+
+      // --- EVENTOS DE BOTONES DE UI ---
+      document.querySelectorAll('.diff-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.diff-btn').forEach(b => {
+            b.classList.remove('border-2', 'border-[#e2a04f]', 'bg-[#e2a04f]/15');
+            b.classList.add('border', 'border-white/15', 'bg-white/5');
+          });
+          btn.classList.remove('border', 'border-white/15', 'bg-white/5');
+          btn.classList.add('border-2', 'border-[#e2a04f]', 'bg-[#e2a04f]/15');
+          gameState.difficulty = btn.dataset.diff;
+        });
+      });
+
+      if (gameState.defeatedBosses.includes('abyss')) {
+        document.getElementById('btnBossRushTitle').classList.remove('hidden');
+      }
+
+      document.getElementById('btnStartGame').addEventListener('click', () => {
+        audioSys.init();
+        document.getElementById('titleScreen').classList.add('hidden');
+        if (!gameState.started) {
+          document.getElementById('prologueModal').classList.remove('hidden');
+        } else {
+          document.getElementById('hudTop').classList.remove('hidden');
+          player.maxHp = getMaxHp();
+          player.hp = player.maxHp;
+          loadRealm(gameState.realm || 'nexus');
+        }
+      });
+
+      document.getElementById('btnClosePrologue').addEventListener('click', () => {
+        document.getElementById('prologueModal').classList.add('hidden');
+        document.getElementById('hudTop').classList.remove('hidden');
+        gameState.started = true;
+        updateTouchVisibility();
+        player.maxHp = getMaxHp();
+        player.hp = player.maxHp;
+        loadRealm('nexus');
+      });
+
+      document.getElementById('btnBossRushTitle').addEventListener('click', () => {
+        audioSys.init();
+        document.getElementById('titleScreen').classList.add('hidden');
+        document.getElementById('hudTop').classList.remove('hidden');
+        gameState.started = true;
+        gameState.bossRushIndex = 0;
+        gameState.bossRushStartTime = performance.now();
+        updateTouchVisibility();
+        player.maxHp = getMaxHp();
+        player.hp = player.maxHp;
+        loadRealm('icarus', true);
+      });
+
+      document.getElementById('btnPotion').addEventListener('click', useHealingPotion);
+      document.getElementById('btnOpenMap').addEventListener('click', () => toggleModal('mapModal'));
+      document.getElementById('btnOpenShop').addEventListener('click', () => toggleModal('shopModal'));
+      document.getElementById('btnOpenBestiary').addEventListener('click', () => toggleModal('bestiaryModal'));
+      document.getElementById('btnOpenAchievements').addEventListener('click', () => toggleModal('achievementsModal'));
+      document.getElementById('btnPause').addEventListener('click', togglePauseModal);
+
+      document.getElementById('btnFullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+
+      document.querySelectorAll('.close-modal').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ['mapModal', 'shopModal', 'bestiaryModal', 'achievementsModal', 'pauseModal'].forEach(id => {
+            document.getElementById(id).classList.add('hidden');
+          });
+          gameState.paused = false;
+        });
+      });
+
+      document.getElementById('rngMusicVol').addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        audioSys.musicVol = val / 100;
+        document.getElementById('lblMusicVol').textContent = `${val}%`;
+      });
+
+      document.getElementById('rngSfxVol').addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        audioSys.sfxVol = val / 100;
+        document.getElementById('lblSfxVol').textContent = `${val}%`;
+      });
+
+      document.getElementById('rngTouchScale').addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        document.getElementById('lblTouchScale').textContent = `${val}%`;
+        const mc = document.getElementById('mobileControls');
+        if (mc) mc.style.transform = `scale(${val / 100})`;
+      });
+
+      document.getElementById('selTouchMode').addEventListener('change', (e) => {
+        touchDisplayMode = e.target.value;
+        updateTouchVisibility();
+      });
+
+      document.getElementById('btnReturnNexus').addEventListener('click', () => {
+        document.getElementById('pauseModal').classList.add('hidden');
+        gameState.paused = false;
+        loadRealm('nexus');
+      });
+
+      document.getElementById('btnPhotoMode').addEventListener('click', () => {
+        document.getElementById('pauseModal').classList.add('hidden');
+        gameState.paused = false;
+        render();
+
+        try {
+          const snapCanvas = document.createElement('canvas');
+          snapCanvas.width = canvas.width;
+          snapCanvas.height = canvas.height;
+          const sCtx = snapCanvas.getContext('2d');
+          sCtx.drawImage(canvas, 0, 0);
+
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const w = snapCanvas.width;
+          const h = snapCanvas.height;
+          const pad = Math.round(16 * dpr);
+
+          // Marco editorial de postal
+          sCtx.strokeStyle = 'rgba(226, 160, 79, 0.75)';
+          sCtx.lineWidth = Math.max(2, Math.round(2.5 * dpr));
+          sCtx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+
+          // Sello inferior con nombre del sueño y nivel
+          const realmTitle = REALMS[gameState.realm].title;
+          sCtx.fillStyle = 'rgba(15, 16, 22, 0.78)';
+          const boxW = Math.min(w - pad * 4, Math.round(360 * dpr));
+          const boxH = Math.round(54 * dpr);
+          sCtx.beginPath();
+          sCtx.roundRect(pad * 2, h - boxH - pad * 2, boxW, boxH, Math.round(12 * dpr));
+          sCtx.fill();
+
+          sCtx.fillStyle = '#e2a04f';
+          sCtx.font = `bold ${Math.round(11 * dpr)}px "Space Grotesk", sans-serif`;
+          sCtx.textAlign = 'left';
+          sCtx.fillText(`ONIRIA · NV. ${gameState.level}`, pad * 2 + Math.round(14 * dpr), h - boxH - pad * 2 + Math.round(21 * dpr));
+
+          sCtx.fillStyle = '#f3ede2';
+          sCtx.font = `bold ${Math.round(16 * dpr)}px "Cormorant Garamond", serif`;
+          sCtx.fillText(realmTitle, pad * 2 + Math.round(14 * dpr), h - boxH - pad * 2 + Math.round(41 * dpr));
+
+          const link = document.createElement('a');
+          link.download = `oniria_${gameState.realm}_nv${gameState.level}.png`;
+          link.href = snapCanvas.toDataURL('image/png');
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          audioSys.sfxSoul();
+          showNotification('Postal Capturada', 'La imagen del sueño se ha descargado en PNG.');
+        } catch (_) {
+          audioSys.sfxError();
+          showNotification('Error al Capturar', 'No se pudo generar la postal en este navegador.');
+        }
+      });
+
+      document.getElementById('btnStartBossRushPause').addEventListener('click', () => {
+        document.getElementById('pauseModal').classList.add('hidden');
+        gameState.paused = false;
+        gameState.bossRushIndex = 0;
+        gameState.bossRushStartTime = performance.now();
+        player.hp = player.maxHp;
+        loadRealm('icarus', true);
+      });
+
+      document.getElementById('btnExportSave').addEventListener('click', () => {
+        const code = btoa(unescape(encodeURIComponent(JSON.stringify(gameState))));
+        const ta = document.getElementById('txtImportCode');
+        document.getElementById('importBox').classList.remove('hidden');
+        ta.value = code;
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showNotification('Respaldo Copiado', 'Código guardado en el portapapeles.');
+        } catch (_) {
+          showNotification('Código Generado', 'Copia el texto mostrado en el recuadro.');
+        }
+      });
+
+      document.getElementById('btnToggleImport').addEventListener('click', () => {
+        document.getElementById('importBox').classList.toggle('hidden');
+      });
+
+      document.getElementById('btnConfirmImport').addEventListener('click', () => {
+        try {
+          const raw = document.getElementById('txtImportCode').value.trim();
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(raw))));
+          gameState = Object.assign(gameState, decoded);
+          saveGame();
+          player.maxHp = getMaxHp();
+          player.hp = player.maxHp;
+          document.getElementById('pauseModal').classList.add('hidden');
+          gameState.paused = false;
+          loadRealm(gameState.realm || 'nexus');
+          showNotification('Progreso Restaurado', 'Partida cargada correctamente.');
+        } catch (_) {
+          audioSys.sfxError();
+          showNotification('Código Inválido', 'No se pudo leer el código de respaldo.');
+        }
+      });
+
+      document.getElementById('btnNewGamePlus').addEventListener('click', () => {
+        gameState.ngPlus++;
+        gameState.defeatedBosses = [];
+        gameState.collectedMemories = {};
+        document.getElementById('endingModal').classList.add('hidden');
+        gameState.paused = false;
+        saveGame();
+        loadRealm('nexus');
+        showNotification(`Sueño Lúcido +${gameState.ngPlus}`, 'Los guardianes han despertado con mayor poder.');
+      });
+
+      document.getElementById('btnContinueExplore').addEventListener('click', () => {
+        document.getElementById('endingModal').classList.add('hidden');
+        gameState.paused = false;
+        loadRealm('nexus');
+      });
+
+      // --- REDIMENSIONAMIENTO NÍTIDO (HiDPI) ---
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        checkOrientation();
+        updateTouchVisibility();
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // --- BUCLE PRINCIPAL ---
+      let lastTime = performance.now();
+      function gameLoop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        audioSys.updateMusic(now / 1000, gameState.realm);
+        updatePhysics(dt);
+        render();
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      window.onload = () => {
+        requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
